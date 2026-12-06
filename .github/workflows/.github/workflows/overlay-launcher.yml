@@ -1,0 +1,45 @@
+name: Build launcher
+
+# Builds the Windows installer of the launcher app. Download it from the finished run (Artifacts).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'overlay-launcher/**'
+
+jobs:
+  build:
+    name: Build installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: overlay-launcher
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Tells the app where to look for plugin updates: this repository.
+      - name: Remember this repository
+        shell: bash
+        run: |
+          echo '{ "repo": "${{ github.repository }}" }' > default-repo.json
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run the tests
+        run: npm test
+
+      - name: Build the installer
+        run: npm run dist
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Overlay-Launcher-installer
+          path: overlay-launcher/dist/*.exe
