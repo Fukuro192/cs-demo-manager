@@ -11,6 +11,7 @@
 #include "player_controllers.h"
 #include "player_slots.h"
 #include "plugin.h"
+#include "ui/accuracy_panel.h"
 #include "user_commands.h"
 
 static INetworkStringTableContainer* stringTables = NULL;
@@ -114,6 +115,7 @@ static void SetOverlaySpeed(float speed) {
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
+    AccuracyPanelReset();
 }
 
 static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
@@ -198,6 +200,21 @@ static void UpdateTarget() {
     ResetSpeed();
 }
 
+// Feeds the accuracy graph with the spectated player's position and buttons.
+static void UpdateAccuracyPanel(int tick) {
+    if (!IsAccuracyPanelVisible() || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
+        return;
+    }
+
+    PawnPosition position;
+    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
+        AccuracyPanelReset();
+        return;
+    }
+
+    AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot));
+}
+
 void UpdateButtonsOverlayTarget(int tick) {
     if (!IsButtonsOverlayVisible()) {
         ResetSpeed();
@@ -206,6 +223,7 @@ void UpdateButtonsOverlayTarget(int tick) {
 
     UpdateTarget();
     UpdateSpeed(tick);
+    UpdateAccuracyPanel(tick);
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {

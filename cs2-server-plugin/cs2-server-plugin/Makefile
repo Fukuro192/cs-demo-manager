@@ -50,6 +50,8 @@ SRC_FILES = main.cpp \
 			overlay_linux.cpp \
 			buttons_overlay.cpp \
 			buttons_overlay_target.cpp \
+			./ui/accuracy_panel.cpp \
+			./cvars/csdm_accuracy_graph.cpp \
 			playback_overlay.cpp \
 			playback_overlay_linux.cpp \
 			playback_seek.cpp \
