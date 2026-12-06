@@ -1,0 +1,126 @@
+name: Build overlay plugin
+
+# Every Monday, and whenever you press "Run workflow": takes the newest CS Demo Manager, adds your changes on top,
+# builds the Windows plugin and publishes it as a GitHub release. The launcher downloads it from there.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'CS Demo Manager version to merge. Empty = its newest release, "main" = its latest development code.'
+        required: false
+        default: ''
+      force:
+        description: 'Publish a new release even if nothing changed since the last one'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: overlay-plugin
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The merge only lives inside this build. Nothing is pushed back, so your branch keeps only your own changes and
+      # a conflict shows up here instead of silently breaking something.
+      - name: Merge the newest CS Demo Manager
+        shell: bash
+        env:
+          INPUT_REF: ${{ github.event.inputs.upstream_ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "overlay-bot"
+          git config user.email "overlay-bot@users.noreply.github.com"
+          git remote add upstream https://github.com/akiver/cs-demo-manager.git
+          git fetch upstream --tags --force --quiet
+
+          REF="$INPUT_REF"
+          if [ -z "$REF" ]; then
+            REF=$(git ls-remote --tags --refs --sort=-v:refname upstream 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -Ev -- '-' | head -n 1)
+          fi
+          if [ -z "$REF" ]; then
+            echo "::error::Could not find a CS Demo Manager release tag."
+            exit 1
+          fi
+
+          echo "Merging CS Demo Manager $REF"
+          if [ "$REF" = "main" ]; then TARGET="upstream/main"; else TARGET="refs/tags/$REF"; fi
+          if ! git merge --no-edit "$TARGET"; then
+            echo "::error::Merging CS Demo Manager $REF into your repository has conflicts. Open the files listed below, fix them once, and run this workflow again."
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+
+          echo "UPSTREAM_REF=$REF" >> "$GITHUB_ENV"
+          echo "SOURCE_TREE=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_ENV"
+
+      - name: Skip when nothing changed
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: |
+          set -euo pipefail
+          LAST_TREE=""
+          LAST_TAG=$(gh release list --limit 30 --json tagName --jq '[.[] | select(.tagName | startswith("plugin-"))][0].tagName // ""')
+          if [ -n "$LAST_TAG" ]; then
+            mkdir -p last
+            gh release download "$LAST_TAG" --pattern manifest.json --dir last --clobber
+            LAST_TREE=$(node -e "console.log(require('./last/manifest.json').sourceTree || '')")
+          fi
+          if [ "$LAST_TREE" = "$SOURCE_TREE" ] && [ "$FORCE" != "true" ]; then
+            echo "Nothing changed since $LAST_TAG: no new release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch the game SDK and libraries
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        run: git submodule update --init --recursive
+
+      - name: Add MSBuild to PATH
+        if: steps.check.outputs.skip != 'true'
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Build the CS2 plugin
+        if: steps.check.outputs.skip != 'true'
+        shell: pwsh
+        working-directory: cs2-server-plugin
+        run: msbuild /p:Configuration=Release /p:Platform=x64 cs2-server-plugin.sln
+
+      - name: Describe the build
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="plugin-$(date -u +%Y%m%d-%H%M)"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          node overlay-launcher/tools/make-manifest.js --dll static/cs2/server.dll --tag "$TAG" --upstream "$UPSTREAM_REF" --tree "$SOURCE_TREE" --status plugin-status.json --out manifest.json
+          cat manifest.json
+
+      - name: Publish the release
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" static/cs2/server.dll manifest.json \
+            --title "Overlay plugin $TAG" \
+            --notes "Built from CS Demo Manager $UPSTREAM_REF plus your changes." \
+            --target "$GITHUB_SHA"
