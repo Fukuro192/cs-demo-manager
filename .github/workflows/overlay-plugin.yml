@@ -71,6 +71,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           FORCE: ${{ github.event.inputs.force }}
         run: |
           set -euo pipefail
@@ -103,6 +104,13 @@ jobs:
         working-directory: cs2-server-plugin
         run: msbuild /p:Configuration=Release /p:Platform=x64 cs2-server-plugin.sln
 
+      - name: Keep the built plugin
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-dll
+          path: static/cs2/server.dll
+
       - name: Describe the build
         if: steps.check.outputs.skip != 'true'
         shell: bash
@@ -118,6 +126,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           gh release create "$TAG" static/cs2/server.dll manifest.json \
