@@ -1,0 +1,15 @@
+# Makes the launcher its own pnpm project, separate from the CS Demo Manager workspace in the repository root:
+# its own pnpm-lock.yaml, none of the app's dependencies, scripts or Node version.
+
+# A flat node_modules like npm's, as in the CS Demo Manager workspace. With pnpm's default layout, electron-builder's
+# NSIS templates end up under node_modules/.pnpm/<long name>/..., a path too long for the makensis it runs.
+nodeLinker: hoisted
+
+# Refuse package versions published less than a day ago, the same rule as the CS Demo Manager workspace: a hijacked
+# release is usually caught and removed within hours.
+minimumReleaseAge: 1440
+
+# No dependency may run an install script. electron-winstaller's only selects a 7-Zip binary for Squirrel installers,
+# which this launcher doesn't build (it builds NSIS).
+allowBuilds:
+  electron-winstaller: false

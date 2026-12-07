@@ -6,7 +6,6 @@
   let state = null;
   let weapons = [];
   let screenSize = { width: 1920, height: 1080 };
-  let update = null;
   let demoPath = '';
 
   // Every call returns { ok, value } or { ok: false, error }, turned back into an exception here.
@@ -51,16 +50,8 @@
     $('chips').replaceChildren(...VM.chipsFromState(state).map((chip) => el('span', `chip ${chip.tone}`, chip.label)));
   }
 
-  function renderUpdate() {
-    const info = VM.updateText(update);
-    $('updateText').textContent = info.text;
-  }
-
-  function renderPinned() {
-    const select = $('pinned');
-    select.replaceChildren(new Option('Always the newest', ''));
-    for (const plugin of state.plugins.cached) select.append(new Option(VM.tagLabel(plugin.tag), plugin.tag));
-    select.value = state.config.pinnedTag || '';
+  function renderPlugin() {
+    $('pluginText').textContent = VM.pluginText(state.plugins).text;
   }
 
   function renderWeaponSelect() {
@@ -84,13 +75,10 @@
     $('displayMode').value = c.displayMode;
     $('width').value = c.width;
     $('height').value = c.height;
-    $('autoUpdate').checked = c.autoUpdate;
-    $('repo').value = c.repo;
     $('cs2Dir').value = c.cs2Dir;
     $('cs2Dir').placeholder = state.cs2.dir || 'Detected automatically';
     $('extra').value = c.extraCommands;
     renderWeaponSelect();
-    renderPinned();
   }
 
   function renderDemo() {
@@ -125,19 +113,7 @@
   async function refreshState() {
     state = (await call(api.init())).state;
     renderChips();
-    renderPinned();
-  }
-
-  async function runUpdateCheck() {
-    $('checkUpdate').disabled = true;
-    try {
-      update = await call(api.checkUpdate());
-    } catch (error) {
-      update = { status: 'error', error: error.message };
-    }
-    $('checkUpdate').disabled = false;
-    renderUpdate();
-    await refreshState();
+    renderPlugin();
   }
 
   // options accumulates the user's answers across the "close CS2" and "try anyway" questions.
@@ -223,7 +199,6 @@
 
     $('launch').addEventListener('click', () => launch(true));
     $('launchPlain').addEventListener('click', () => launch(false));
-    $('checkUpdate').addEventListener('click', runUpdateCheck);
     $('openLog').addEventListener('click', () => call(api.openLogFolder()).catch((e) => showBanner('bad', e.message)));
 
     $('graphOn').addEventListener('change', (e) => save({ accuracyGraph: e.target.checked }));
@@ -249,10 +224,6 @@
       $('height').value = screenSize.height;
       save({ width: screenSize.width, height: screenSize.height });
     });
-
-    $('autoUpdate').addEventListener('change', (e) => save({ autoUpdate: e.target.checked }));
-    $('repo').addEventListener('input', debounce((e) => save({ repo: e.target.value.trim() })));
-    $('pinned').addEventListener('change', (e) => save({ pinnedTag: e.target.value || null }));
 
     $('cs2Dir').addEventListener('input', debounce(async (e) => {
       await save({ cs2Dir: e.target.value.trim() });
@@ -290,9 +261,8 @@
     renderChips();
     renderSettings();
     renderDemo();
-    renderUpdate();
+    renderPlugin();
     if (state.platform !== 'win32') showBanner('warn', 'CS2 plugins work on Windows only in this version.');
-    if (state.config.autoUpdate && state.config.repo) runUpdateCheck();
   }
 
   start().catch((error) => showBanner('bad', error.message));

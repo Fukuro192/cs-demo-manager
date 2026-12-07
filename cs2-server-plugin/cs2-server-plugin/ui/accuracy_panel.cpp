@@ -1,156 +1,15 @@
 #include "ui/accuracy_panel.h"
 
-#include <atomic>
-#include <cfloat>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <deque>
-#include <mutex>
-#include <vector>
-
-#include "maths.h"
-
-namespace {
-
-constexpr float TICKS_PER_SECOND = 64.f;
-// How much history is kept and drawn.
-constexpr int HISTORY_TICKS = 3 * 64;
-// Beyond this gap between two positions, the playback was seeked rather than played.
-constexpr int MAX_GAP_TICKS = 32;
-// Above sv_maxvelocity: a pawn covering more ground than this between two positions was teleported.
-constexpr float MAX_PLAYER_SPEED = 5000.f;
-constexpr int MAX_SMOOTHING_TICKS = 32;
-constexpr uint64_t BUTTON_ATTACK = 0x1;
-
-struct Position {
-    int tick;
-    float x;
-    float y;
-};
-
-struct Sample {
-    int tick;
-    float speed;
-};
-
-struct Shot {
-    int tick;
-};
-
-std::mutex dataMutex;
-std::deque<Position> positions;
-std::deque<Sample> samples;
-std::deque<Shot> shots;
-uint64_t lastButtons = 0;
-
-std::atomic<bool> isVisible{false};
-std::atomic<float> accuracyLimit{73.f};
-std::atomic<float> smoothingTicks{10.f};
-
-float Distance(const Position& a, const Position& b) {
-    float dx = b.x - a.x;
-    float dy = b.y - a.y;
-
-    return sqrtf(dx * dx + dy * dy);
-}
-
-void ClearLocked() {
-    positions.clear();
-    samples.clear();
-    shots.clear();
-}
-
-// Speed at a tick, from the samples around it. False while the samples don't reach that tick yet (a shot is judged
-// half a smoothing window after it was fired) or when they start after it.
-bool FindSpeedAtTick(const std::vector<Sample>& list, int tick, float* speed) {
-    if (list.empty() || tick < list.front().tick || tick > list.back().tick) {
-        return false;
-    }
-
-    size_t best = 0;
-    int bestGap = INT32_MAX;
-    for (size_t i = 0; i < list.size(); i++) {
-        int gap = list[i].tick > tick ? list[i].tick - tick : tick - list[i].tick;
-        if (gap < bestGap) {
-            bestGap = gap;
-            best = i;
-        }
-    }
-
-    *speed = list[best].speed;
-
-    return true;
-}
-
-}  // namespace
-
-void SetAccuracyPanelVisible(bool visible) {
-    isVisible = visible;
-    AccuracyPanelReset();
-}
-
-bool IsAccuracyPanelVisible() { return isVisible; }
-
-void SetAccuracyLimit(float limit) { accuracyLimit = limit; }
-
-void SetAccuracySmoothingTicks(float ticks) { smoothingTicks = ticks; }
-
-void AccuracyPanelReset() {
-    std::lock_guard<std::mutex> lock(dataMutex);
-    ClearLocked();
-    lastButtons = 0;
-}
-
-void AccuracyPanelAddPosition(int tick, float x, float y, uint64_t buttons) {
-    std::lock_guard<std::mutex> lock(dataMutex);
-
-    bool isAttackPressed = (buttons & BUTTON_ATTACK) != 0 && (lastButtons & BUTTON_ATTACK) == 0;
-    lastButtons = buttons;
-
-    bool isNewTick = positions.empty() || tick != positions.back().tick;
-    if (isNewTick) {
-        Position position = {tick, x, y};
-        if (!positions.empty()) {
-            const Position& newest = positions.back();
-            int elapsedTicks = tick - newest.tick;
-            if (elapsedTicks < 0 || elapsedTicks > MAX_GAP_TICKS ||
-                Distance(newest, position) > MAX_PLAYER_SPEED * elapsedTicks / TICKS_PER_SECOND) {
-                // Seek or teleport: what was recorded doesn't lead to this position.
-                ClearLocked();
-            }
-        }
-
-        positions.push_back(position);
-        while (positions.size() > (size_t)MAX_SMOOTHING_TICKS + 1) {
-            positions.pop_front();
-        }
-
-        int window = (int)(ClampToRange(smoothingTicks, 2.f, (float)MAX_SMOOTHING_TICKS) + 0.5f);
-        if (positions.size() > (size_t)window) {
-            const Position& oldest = positions[positions.size() - 1 - window];
-            float elapsedSeconds = (tick - oldest.tick) / TICKS_PER_SECOND;
-            if (elapsedSeconds > 0.f) {
-                // Stamped with the middle of the averaging window: the average describes the speed at that tick.
-                samples.push_back({(oldest.tick + tick) / 2, Distance(oldest, position) / elapsedSeconds});
-            }
-        }
-
-        while (!samples.empty() && tick - samples.front().tick > HISTORY_TICKS) {
-            samples.pop_front();
-        }
-        while (!shots.empty() && tick - shots.front().tick > HISTORY_TICKS) {
-            shots.pop_front();
-        }
-    }
-
-    if (isAttackPressed) {
-        shots.push_back({tick});
-    }
-}
+// Drawing side of the accuracy graph. The data it draws comes from ui/accuracy_data.cpp.
 
 #ifdef _WIN32
 
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#include "maths.h"
 #include "overlay_palette.h"
 
 namespace {
@@ -176,19 +35,14 @@ void DrawDashedHorizontalLine(ImDrawList* drawList, float left, float right, flo
 }  // namespace
 
 void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize, float scale, float opacity) {
-    if (!isVisible || displaySize.x <= 0.f || displaySize.y <= 0.f) {
+    if (!IsAccuracyPanelVisible() || displaySize.x <= 0.f || displaySize.y <= 0.f) {
         return;
     }
 
-    std::vector<Sample> sampleCopy;
-    std::vector<Shot> shotCopy;
-    {
-        std::lock_guard<std::mutex> lock(dataMutex);
-        sampleCopy.assign(samples.begin(), samples.end());
-        shotCopy.assign(shots.begin(), shots.end());
-    }
+    AccuracySnapshot snapshot = GetAccuracyPanelSnapshot();
+    const std::vector<AccuracySample>& sampleCopy = snapshot.samples;
 
-    float limit = accuracyLimit;
+    float limit = snapshot.limit;
     bool hasData = !sampleCopy.empty();
     int latestTick = hasData ? sampleCopy.back().tick : 0;
     float currentSpeed = hasData ? sampleCopy.back().speed : 0.f;
@@ -215,6 +69,7 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
     ImU32 orange = overlayTerroristColor.ToU32();
     ImU32 white = overlayTextColor.ToU32();
     ImU32 muted = overlayMutedTextColor.ToU32();
+    ImU32 red = overlayErrorTextColor.ToU32();
 
     // Header: verdict and distance to the limit on the left, speed on the right.
     float fontSize = ImGui::GetFontSize() * scale;
@@ -250,7 +105,7 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
     }
 
     auto toX = [&](int tick) {
-        return graphRight - (float)(latestTick - tick) / (float)HISTORY_TICKS * graphWidth;
+        return graphRight - (float)(latestTick - tick) / (float)ACCURACY_HISTORY_TICKS * graphWidth;
     };
     auto toY = [&](float speed) {
         return graphBottom - ClampToRange(speed / GRAPH_MAX_SPEED, 0.f, 1.f) * graphHeight;
@@ -263,36 +118,55 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
     DrawDashedHorizontalLine(drawList, graphLeft, graphRight, limitY, muted, 4.f * scale, 1.5f * scale);
 
     for (size_t i = 1; i < sampleCopy.size(); i++) {
-        const Sample& previous = sampleCopy[i - 1];
-        const Sample& current = sampleCopy[i];
+        const AccuracySample& previous = sampleCopy[i - 1];
+        const AccuracySample& current = sampleCopy[i];
+        ImU32 color = current.isTagged ? red : (current.speed > limit ? orange : white);
         drawList->AddLine(ImVec2(toX(previous.tick), toY(previous.speed)), ImVec2(toX(current.tick), toY(current.speed)),
-                          current.speed > limit ? orange : white, 2.5f * scale);
+                          color, 2.5f * scale);
+    }
+
+    // Damage taken: a red triangle on the top edge pointing down at the line, under the shots drawn next.
+    float damageSize = 6.f * scale;
+    for (int damageTick : snapshot.damageTicks) {
+        float x = toX(damageTick);
+        if (x < graphLeft) {
+            continue;
+        }
+
+        float damageSpeed = 0.f;
+        if (FindAccuracySpeedAtTick(sampleCopy, damageTick, &damageSpeed)) {
+            drawList->AddLine(ImVec2(x, graphTop + damageSize), ImVec2(x, toY(damageSpeed)), red, 1.f * scale);
+        }
+        drawList->AddTriangleFilled(ImVec2(x - damageSize, graphTop), ImVec2(x + damageSize, graphTop),
+                                    ImVec2(x, graphTop + damageSize * 1.5f), red);
     }
 
     float markerRadius = 5.5f * scale;
     float markerThickness = 2.f * scale;
-    for (const Shot& shot : shotCopy) {
+    ImU32 green = overlayActiveBorderColor.ToU32();
+    for (const AccuracyShot& shot : snapshot.shots) {
         float shotSpeed = 0.f;
-        if (!FindSpeedAtTick(sampleCopy, shot.tick, &shotSpeed)) {
+        if (!FindAccuracySpeedAtTick(sampleCopy, shot.tick, &shotSpeed)) {
             continue;
         }
 
         ImVec2 center = ImVec2(toX(shot.tick), toY(shotSpeed));
+        ImU32 color = shot.isHit ? green : white;
         if (center.x < graphLeft - markerRadius) {
             continue;
         }
 
         if (shotSpeed <= limit) {
-            drawList->AddCircleFilled(center, markerRadius, white);
+            drawList->AddCircleFilled(center, markerRadius, color);
         } else {
             drawList->AddLine(ImVec2(center.x - markerRadius, center.y - markerRadius),
-                              ImVec2(center.x + markerRadius, center.y + markerRadius), white, markerThickness);
+                              ImVec2(center.x + markerRadius, center.y + markerRadius), color, markerThickness);
             drawList->AddLine(ImVec2(center.x + markerRadius, center.y - markerRadius),
-                              ImVec2(center.x - markerRadius, center.y + markerRadius), white, markerThickness);
+                              ImVec2(center.x - markerRadius, center.y + markerRadius), color, markerThickness);
         }
     }
 
-    snprintf(text, sizeof(text), "limit %d   X = fired too fast   O = fired accurately", (int)(limit + 0.5f));
+    snprintf(text, sizeof(text), "limit %d   X too fast   O accurate   green hit   red tagged", (int)(limit + 0.5f));
     AddLabel(drawList, ImVec2(left + padding, graphBottom + 3.f * scale), fontSize * 0.8f, muted, text);
 }
 

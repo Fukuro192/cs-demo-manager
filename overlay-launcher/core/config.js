@@ -2,10 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DEFAULTS = {
-  repo: '', // "owner/name" of the GitHub repository that publishes the plugin
-  autoUpdate: true,
-  pinnedTag: null, // a plugin release to keep using, null follows the newest
-  installedTag: null, // the plugin release currently installed in the game folder
+  installedTag: null, // the plugin build currently installed in the game folder
   cs2Dir: '', // manual CS2 folder, empty detects it through Steam
   displayMode: 'windowed', // windowed | borderless | fullscreen
   width: 1920,

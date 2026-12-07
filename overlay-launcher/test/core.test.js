@@ -13,6 +13,8 @@ const { buildLaunchArgs, buildCfg, validateDemoPath, parseTasklist } = require('
 const { analyzeLog } = require('../core/health');
 const { accuracyLimit, listWeaponPresets } = require('../core/weapons');
 const { buildManifest } = require('../tools/make-manifest');
+const { bundlePlugin, defaultTag } = require('../tools/bundle-plugin');
+const { loadBundledPlugin } = require('../core/bundle');
 
 test('vdf: nested objects, escaped Windows paths and comments', () => {
   const data = parseVdf('// c\n"libraryfolders"\n{\n "0" { "path" "C:\\\\Games\\\\Steam" "apps" { "730" "5" } }\n}\n');
@@ -171,4 +173,18 @@ test('make-manifest: hash, tag and optional status', () => {
   assert.equal(m.sha256, '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824');
   assert.equal(m.notice, 'n');
   assert.equal(parseManifest(m).tag, 'plugin-x');
+});
+
+test('bundle-plugin: copies the DLL with a manifest the launcher accepts', () => {
+  const built = path.join(tempDir(), 'server.dll');
+  fs.writeFileSync(built, 'built-dll');
+  const bundledDir = tempDir();
+  const manifest = bundlePlugin({ dll: built, bundledDir, tag: defaultTag(new Date(Date.UTC(2026, 11, 7, 18, 5))), upstream: 'v3.21.1' });
+
+  assert.equal(manifest.tag, 'plugin-20261207-1805');
+  assert.equal(fs.readFileSync(path.join(bundledDir, 'server.dll'), 'utf8'), 'built-dll');
+  const loaded = loadBundledPlugin(bundledDir);
+  assert.equal(loaded.tag, 'plugin-20261207-1805');
+  assert.equal(loaded.manifest.upstreamRef, 'v3.21.1');
+  assert.throws(() => bundlePlugin({ dll: path.join(tempDir(), 'missing.dll'), bundledDir, tag: 'x' }), /Build it first/);
 });

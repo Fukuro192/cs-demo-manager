@@ -1,5 +1,6 @@
 #include "player_controllers.h"
 
+#include <cstdio>
 #include <cstring>
 
 #include "entity2/entityidentity.h"
@@ -308,6 +309,158 @@ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosi
     position->x = origin[0];
     position->y = origin[1];
     position->z = origin[2];
+
+    return true;
+}
+
+// Designer names of the player pawn: the client's own (seen in a CS2 demo in December 2026) and the server's.
+static const char* const playerPawnDesignerNames[] = {"c_cs_player_for_precache", "player"};
+
+static bool IsPlayerPawnDesignerName(const char* designerName) {
+    for (const char* name : playerPawnDesignerNames) {
+        if (strcmp(designerName, name) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The values of the combat state are read on every frame: why one can't be read is logged once per reason.
+struct UnavailableLog {
+    const char* what;
+    const char* lastReason;
+};
+
+static UnavailableLog pawnLog = {"Player pawn", NULL};
+static UnavailableLog shotsFiredLog = {"Shot count", NULL};
+static UnavailableLog totalHitsLog = {"Hit count", NULL};
+static UnavailableLog healthLog = {"Health", NULL};
+static UnavailableLog velocityModifierLog = {"Slowdown", NULL};
+
+static void LogUnavailable(UnavailableLog& log, const char* reason, const char* detail = "") {
+    if (reason == log.lastReason) {
+        return;
+    }
+
+    log.lastReason = reason;
+    Log("%s unavailable: %s%s", log.what, reason, detail);
+}
+
+// Reads a field of `size` bytes at `base`, false when the field isn't in the schema or can't be read.
+static bool ReadField(const uint8_t* base, SchemaFieldId field, size_t size, void* value, UnavailableLog& log) {
+    int offset = GetSchemaOffset(field);
+    if (offset == -1) {
+        char detail[128];
+        snprintf(detail, sizeof(detail), ": %s::%s", GetSchemaClassName(field), GetSchemaFieldName(field));
+        LogUnavailable(log, "not found in the schema", detail);
+        return false;
+    }
+
+    if (!IsReadableMemory(base + offset, size)) {
+        LogUnavailable(log, "can't be read");
+        return false;
+    }
+
+    memcpy(value, base + offset, size);
+
+    return true;
+}
+
+// m_totalHitsOnServer lives in the pawn's bullet services, a component the pawn points to.
+static int ReadTotalHits(const CEntityIdentity* pawn) {
+    const uint8_t* bulletServices = NULL;
+    if (!ReadField((const uint8_t*)pawn->m_pInstance, FIELD_PAWN_BULLET_SERVICES, sizeof(bulletServices),
+                   &bulletServices, totalHitsLog)) {
+        return -1;
+    }
+
+    if (!IsPlausiblePointer(bulletServices)) {
+        LogUnavailable(totalHitsLog, "m_pBulletServices isn't set");
+        return -1;
+    }
+
+    int32_t totalHits = -1;
+    ReadField(bulletServices, FIELD_BULLET_SERVICES_TOTAL_HITS, sizeof(totalHits), &totalHits, totalHitsLog);
+
+    return totalHits;
+}
+
+// The player pawn of the controller, never its observer pawn. NULL when there is none.
+static CEntityIdentity* FindPlayerPawn(uint8_t* entitySystem, int controllerEntityIndex, uint64_t steamId) {
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL) {
+        LogUnavailable(pawnLog, "controller not found");
+        return NULL;
+    }
+
+    // Only m_hPlayerPawn, which always holds a player pawn: m_hPawn moves to the observer pawn while the player is
+    // dead, and that class has none of the fields read here.
+    if (GetSchemaOffset(FIELD_CONTROLLER_PLAYER_PAWN) == -1) {
+        LogUnavailable(pawnLog, "CCSPlayerController::m_hPlayerPawn not found in the schema");
+        return NULL;
+    }
+
+    CEntityHandle pawnHandle = ReadHandle(controller, FIELD_CONTROLLER_PLAYER_PAWN);
+    if (!pawnHandle.IsValid()) {
+        LogUnavailable(pawnLog, "m_hPlayerPawn is not set");
+        return NULL;
+    }
+
+    CEntityIdentity* pawn = GetEntityIdentity(entitySystem, pawnHandle.GetEntryIndex());
+    if (pawn == NULL) {
+        LogUnavailable(pawnLog, "no entity behind m_hPlayerPawn");
+        return NULL;
+    }
+
+    const char* designerName = pawn->GetClassname();
+    if (!IsReadableMemory(designerName, 1)) {
+        LogUnavailable(pawnLog, "the pawn's designer name can't be read");
+        return NULL;
+    }
+
+    if (!IsPlayerPawnDesignerName(designerName)) {
+        char detail[96];
+        snprintf(detail, sizeof(detail), ": %.64s", designerName);
+        LogUnavailable(pawnLog, "the pawn's designer name isn't a player pawn's", detail);
+        return NULL;
+    }
+
+    return pawn;
+}
+
+bool GetPlayerCombatState(int controllerEntityIndex, uint64_t steamId, PlayerCombatState* state) {
+    *state = {-1, -1, -1, -1.f};
+
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPlayerPawn(entitySystem, controllerEntityIndex, steamId);
+    if (pawn == NULL) {
+        return false;
+    }
+
+    const uint8_t* instance = (const uint8_t*)pawn->m_pInstance;
+    int32_t shotsFired;
+    if (ReadField(instance, FIELD_PAWN_SHOTS_FIRED, sizeof(shotsFired), &shotsFired, shotsFiredLog)) {
+        state->shotsFired = shotsFired;
+    }
+
+    state->totalHits = ReadTotalHits(pawn);
+
+    int32_t health;
+    if (ReadField(instance, FIELD_HEALTH, sizeof(health), &health, healthLog)) {
+        state->health = health;
+    }
+
+    float velocityModifier;
+    if (ReadField(instance, FIELD_PAWN_VELOCITY_MODIFIER, sizeof(velocityModifier), &velocityModifier,
+                  velocityModifierLog) &&
+        velocityModifier >= 0.f && velocityModifier <= 1.f) {
+        state->velocityModifier = velocityModifier;
+    }
 
     return true;
 }

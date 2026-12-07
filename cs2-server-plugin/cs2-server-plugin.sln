@@ -5,6 +5,8 @@ VisualStudioVersion = 17.7.34018.315
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cs2-server-plugin", "cs2-server-plugin\cs2-server-plugin.vcxproj", "{50BCE909-0CDB-4366-9D53-E50508398111}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cs2-server-plugin-tests", "tests\cs2-server-plugin-tests.vcxproj", "{C652CA42-C1EE-42B1-88E9-3ED6BAAAB9C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -15,6 +17,10 @@ Global
 		{50BCE909-0CDB-4366-9D53-E50508398111}.Debug|x64.Build.0 = Debug|x64
 		{50BCE909-0CDB-4366-9D53-E50508398111}.Release|x64.ActiveCfg = Release|x64
 		{50BCE909-0CDB-4366-9D53-E50508398111}.Release|x64.Build.0 = Release|x64
+		{C652CA42-C1EE-42B1-88E9-3ED6BAAAB9C1}.Debug|x64.ActiveCfg = Debug|x64
+		{C652CA42-C1EE-42B1-88E9-3ED6BAAAB9C1}.Debug|x64.Build.0 = Debug|x64
+		{C652CA42-C1EE-42B1-88E9-3ED6BAAAB9C1}.Release|x64.ActiveCfg = Release|x64
+		{C652CA42-C1EE-42B1-88E9-3ED6BAAAB9C1}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

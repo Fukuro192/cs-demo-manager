@@ -5,31 +5,28 @@
     const match = /^plugin-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(tag || '');
     if (match) return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
 
-    return tag === 'bundled' ? 'built into the app' : tag || 'none';
+    return tag || 'none';
   }
 
-  function updateText(update) {
-    if (!update) return { tone: 'wait', text: 'Not checked yet.' };
-    switch (update.status) {
-      case 'no-repo': return { tone: 'warn', text: 'Enter your GitHub repository (owner/name) to receive plugin updates.' };
-      case 'offline': return { tone: 'warn', text: 'Could not reach GitHub. The plugin already downloaded is used.' };
-      case 'no-release': return { tone: 'warn', text: 'No plugin published yet. Run the "Build overlay plugin" workflow on GitHub once.' };
-      case 'up-to-date': return { tone: 'ok', text: `Plugin is up to date (${tagLabel(update.tag)}).` };
-      case 'update': return { tone: 'warn', text: `A newer plugin is available (${tagLabel(update.tag)}).` };
-      case 'updated': return { tone: 'ok', text: `Plugin updated to ${tagLabel(update.tag)}.` };
-      default: return { tone: 'bad', text: `Update failed: ${update.error || 'unknown error'}` };
+  // plugins is { bundled: { tag, builtAt, upstreamRef } | null, error: { code, message } | null }, see core/flow.js.
+  function pluginText(plugins) {
+    if (plugins.bundled) {
+      const upstream = plugins.bundled.upstreamRef ? `, from CS Demo Manager ${plugins.bundled.upstreamRef}` : '';
+
+      return { tone: 'ok', text: `Built ${tagLabel(plugins.bundled.tag)}${upstream}.` };
     }
+
+    return { tone: 'bad', text: plugins.error ? plugins.error.message : 'No plugin in this launcher.' };
   }
 
   function chipsFromState(state) {
-    const newest = state.plugins.cached[0];
-    const plugin = newest ? tagLabel(newest.tag) : state.plugins.hasBundled ? 'built into the app' : 'none yet';
+    const bundled = state.plugins.bundled;
 
     return [
       { id: 'cs2', tone: state.cs2.valid ? 'ok' : 'bad', label: state.cs2.valid ? 'CS2 found' : 'CS2 not found' },
       { id: 'steam', tone: state.steamRunning ? 'ok' : 'warn', label: state.steamRunning ? 'Steam running' : 'Steam not running' },
       { id: 'game', tone: 'info', label: `CS2 version ${state.game.patchVersion || 'unknown'}` },
-      { id: 'plugin', tone: newest || state.plugins.hasBundled ? 'ok' : 'warn', label: `Plugin: ${plugin}` },
+      { id: 'plugin', tone: bundled ? 'ok' : 'bad', label: bundled ? `Plugin: ${tagLabel(bundled.tag)}` : 'Plugin missing or damaged' },
     ];
   }
 
@@ -44,7 +41,7 @@
       case 'failed':
         return {
           tone: 'bad',
-          title: 'The overlay failed to start. This usually follows a CS2 update: check for a plugin update.',
+          title: 'The overlay failed to start. This usually follows a CS2 update: a launcher built with a newer plugin is needed.',
           lines,
         };
       default:
@@ -54,7 +51,7 @@
     }
   }
 
-  const api = { tagLabel, updateText, chipsFromState, healthSummary };
+  const api = { tagLabel, pluginText, chipsFromState, healthSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ViewModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

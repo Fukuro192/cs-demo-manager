@@ -4,7 +4,6 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('launcher', {
   init: () => ipcRenderer.invoke('app:init'),
   setConfig: (patch) => ipcRenderer.invoke('config:set', patch),
-  checkUpdate: () => ipcRenderer.invoke('update:check'),
   pickDemo: () => ipcRenderer.invoke('demo:pick'),
   pickCs2: () => ipcRenderer.invoke('cs2:pick'),
   launch: (options) => ipcRenderer.invoke('launch', options),

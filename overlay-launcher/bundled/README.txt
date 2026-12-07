@@ -1,1 +1,1 @@
-Put a server.dll here to ship a plugin inside the app (used when nothing was downloaded yet and no network is available).
+"pnpm run bundle" puts the plugin here: server.dll and its manifest.json. The installer ships both, and the launcher only ever installs this server.dll, after checking it against the manifest. "pnpm run dist" refuses to build without them.

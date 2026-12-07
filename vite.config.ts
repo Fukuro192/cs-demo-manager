@@ -90,6 +90,7 @@ export default defineConfig({
       'knip.ts',
       'cs2-server-plugin',
       'csgo-server-plugin',
+      'overlay-launcher',
       'linter',
       'scripts',
       'dist',
@@ -351,6 +352,11 @@ export default defineConfig({
       '*.gyp',
       'cs2-server-plugin',
       'csgo-server-plugin',
+      'overlay-launcher',
     ],
+  },
+  test: {
+    // overlay-launcher is a separate plain Node project with its own tests (node:test), run with `pnpm test` there.
+    exclude: ['**/node_modules/**', '**/.git/**', 'overlay-launcher/**'],
   },
 });

@@ -40,6 +40,18 @@ void ResetSpectatedPlayer();
 // controller.
 bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosition* position);
 
+// What the accuracy graph reads from the player pawn besides its position. -1 for a value that can't be read.
+struct PlayerCombatState {
+    int shotsFired;  // m_iShotsFired: the bullets fired since the attack button was pressed, 0 once it is released
+    int totalHits;  // m_totalHitsOnServer of the pawn's bullet services: the hits the server registered for the player
+    int health;  // m_iHealth
+    float velocityModifier;  // m_flVelocityModifier: below 1 while the player is slowed down by damage
+};
+
+// Reads the combat state of the player pawn driven by the controller at this entity index. False when the pawn can't be
+// found, every value is then -1.
+bool GetPlayerCombatState(int controllerEntityIndex, uint64_t steamId, PlayerCombatState* state);
+
 int ListPlayerControllers(PlayerController* controllers, int maxCount);
 const PlayerController* FindControllerBySteamId(const PlayerController* controllers, int count, uint64_t steamId);
 const PlayerController* FindControllerBySlot(const PlayerController* controllers, int count, int slot);

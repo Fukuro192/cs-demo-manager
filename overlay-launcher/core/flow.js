@@ -1,10 +1,9 @@
 const fs = require('node:fs');
-const path = require('node:path');
 const { loadConfig, saveConfig } = require('./config');
 const steam = require('./steam');
 const gameVersion = require('./gameversion');
 const pluginFiles = require('./plugin');
-const updater = require('./updater');
+const bundle = require('./bundle');
 const launch = require('./launch');
 const health = require('./health');
 const { evaluateCompat } = require('./manifest');
@@ -13,17 +12,14 @@ const { LauncherError } = require('./errors');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Everything the interface does goes through here. Dependencies can be replaced, which is how the tests run without a
-// game, a network or Windows.
-function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
+// game or Windows.
+function createFlow({ userDataDir, bundledDir, deps = {} }) {
   const d = {
     detectCs2: steam.detectCs2,
     readGameVersion: gameVersion.readGameVersion,
     installPlugin: pluginFiles.installPlugin,
     uninstallPlugin: pluginFiles.uninstallPlugin,
-    listPluginReleases: updater.listPluginReleases,
-    ensurePlugin: updater.ensurePlugin,
-    listCachedPlugins: updater.listCachedPlugins,
-    pruneCache: updater.pruneCache,
+    loadBundledPlugin: bundle.loadBundledPlugin,
     isProcessRunning: launch.isProcessRunning,
     killProcess: launch.killProcess,
     spawnGame: launch.spawnGame,
@@ -31,13 +27,9 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     sleep,
     ...deps,
   };
-  const cacheDir = path.join(userDataDir, 'plugins');
 
   function getConfig() {
-    const config = loadConfig(userDataDir);
-    if (!config.repo && defaultRepo) config.repo = defaultRepo;
-
-    return config;
+    return loadConfig(userDataDir);
   }
 
   function setConfig(patch) {
@@ -46,17 +38,21 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     return getConfig();
   }
 
-  function bundledDll() {
-    const file = bundledDir ? path.join(bundledDir, 'server.dll') : null;
+  // The plugin built into the launcher, or why it can't be used.
+  function bundledPlugin() {
+    try {
+      const plugin = d.loadBundledPlugin(bundledDir);
 
-    return file && fs.existsSync(file) ? file : null;
+      return { bundled: { tag: plugin.tag, builtAt: plugin.manifest.builtAt, upstreamRef: plugin.manifest.upstreamRef || null }, error: null };
+    } catch (error) {
+      return { bundled: null, error: { code: error.code || 'UNKNOWN', message: error.message } };
+    }
   }
 
   async function getState() {
     const config = getConfig();
     const cs2 = await d.detectCs2({ override: config.cs2Dir || undefined });
     const game = cs2.valid ? d.readGameVersion(cs2.dir) : { patchVersion: null };
-    const cached = d.listCachedPlugins(cacheDir);
 
     return {
       platform: process.platform,
@@ -65,51 +61,8 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
       steamRunning: await d.isProcessRunning('steam.exe'),
       gameRunning: await d.isProcessRunning('cs2.exe'),
       game: { patchVersion: game.patchVersion },
-      plugins: {
-        cached: cached.map((entry) => ({ tag: entry.tag, builtAt: entry.manifest.builtAt, upstreamRef: entry.manifest.upstreamRef || null })),
-        hasBundled: Boolean(bundledDll()),
-      },
+      plugins: bundledPlugin(),
     };
-  }
-
-  // download: false only reports whether something newer exists.
-  async function checkForUpdate({ download = true } = {}) {
-    const config = getConfig();
-    if (!config.repo) return { status: 'no-repo' };
-
-    let releases;
-    try {
-      releases = await d.listPluginReleases(config.repo);
-    } catch (error) {
-      return { status: 'offline', error: error.message };
-    }
-    if (releases.length === 0) return { status: 'no-release' };
-
-    const latest = (config.pinnedTag && releases.find((release) => release.tag === config.pinnedTag)) || releases[0];
-    if (d.listCachedPlugins(cacheDir).some((entry) => entry.tag === latest.tag)) return { status: 'up-to-date', tag: latest.tag };
-    if (!download) return { status: 'update', tag: latest.tag };
-
-    try {
-      const plugin = await d.ensurePlugin(latest, cacheDir);
-      d.pruneCache(cacheDir, 3);
-
-      return { status: 'updated', tag: plugin.tag };
-    } catch (error) {
-      return { status: 'error', error: error.message, code: error.code };
-    }
-  }
-
-  // The plugin to install: the pinned release, else the newest downloaded one, else the DLL shipped with the launcher.
-  async function resolvePlugin(config) {
-    if (config.autoUpdate) await checkForUpdate({ download: true });
-
-    const cached = d.listCachedPlugins(cacheDir);
-    const chosen = (config.pinnedTag && cached.find((entry) => entry.tag === config.pinnedTag)) || cached[0];
-    if (chosen) return { tag: chosen.tag, dll: chosen.dll, manifest: chosen.manifest };
-
-    const bundled = bundledDll();
-
-    return bundled ? { tag: 'bundled', dll: bundled, manifest: null } : null;
   }
 
   function rememberResult(gameVersionText, tag, result) {
@@ -139,10 +92,8 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     let compat = { level: 'ok', messages: [] };
 
     if (withOverlay) {
-      plugin = await resolvePlugin(config);
-      if (!plugin) {
-        throw new LauncherError('PLUGIN_UNAVAILABLE', 'No plugin yet. Run the "Build overlay plugin" workflow on GitHub once, then press "Check for updates".');
-      }
+      // Throws PLUGIN_UNAVAILABLE or HASH_MISMATCH: nothing is installed from a launcher without a valid plugin.
+      plugin = d.loadBundledPlugin(bundledDir);
       compat = evaluateCompat({ manifest: plugin.manifest, gameVersion: game, history: config.history });
       if (compat.level === 'warn' && !force) return { needsConfirm: true, compat, tag: plugin.tag };
 
@@ -187,7 +138,7 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     setConfig({ installedTag: null });
   }
 
-  return { getConfig, setConfig, getState, checkForUpdate, launchDemo, restoreGame, cacheDir };
+  return { getConfig, setConfig, getState, launchDemo, restoreGame };
 }
 
 module.exports = { createFlow };

@@ -1,16 +1,19 @@
 {
   "name": "overlay-launcher",
   "productName": "Overlay Launcher",
-  "version": "1.0.0",
-  "description": "Opens a CS2 demo with your own in-game overlay and keeps the overlay plugin up to date.",
+  "version": "1.1.0",
+  "description": "Opens a CS2 demo with your own in-game overlay, using the overlay plugin built into the launcher.",
   "main": "main.js",
   "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win nsis --publish never"
+    "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" test/*.test.js",
+    "bundle": "node tools/bundle-plugin.js",
+    "dist": "node tools/bundle-plugin.js --check && electron-builder --win nsis --publish never"
   },
+  "packageManager": "pnpm@12.6.0",
   "devDependencies": {
     "electron": "45.3.0",
     "electron-builder": "26.18.0"
@@ -19,7 +22,7 @@
     "appId": "local.overlay.launcher",
     "productName": "Overlay Launcher",
     "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "core/**", "renderer/**", "default-repo.json", "package.json"],
+    "files": ["main.js", "preload.js", "core/**", "renderer/**", "package.json"],
     "extraResources": [{ "from": "bundled", "to": "bundled" }],
     "win": { "target": "nsis" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }

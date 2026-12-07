@@ -1,5 +1,4 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require('electron');
-const fs = require('node:fs');
 const path = require('node:path');
 const { createFlow } = require('./core/flow');
 const { getPaths } = require('./core/plugin');
@@ -8,15 +7,6 @@ const { DEFAULTS } = require('./core/config');
 
 // Settings the window may change. History and the installed tag are the launcher's own bookkeeping.
 const EDITABLE = Object.keys(DEFAULTS).filter((key) => !['history', 'installedTag'].includes(key));
-
-function readDefaultRepo() {
-  // Written by the build workflow, so a downloaded launcher already knows where its plugin updates come from.
-  try {
-    return JSON.parse(fs.readFileSync(path.join(__dirname, 'default-repo.json'), 'utf8')).repo || '';
-  } catch (error) {
-    return '';
-  }
-}
 
 let window = null;
 let flow = null;
@@ -53,8 +43,6 @@ function registerHandlers() {
 
     return flow.setConfig(clean);
   });
-
-  handle('update:check', () => flow.checkForUpdate());
 
   handle('demo:pick', async () => {
     const result = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'CS2 demos', extensions: ['dem'] }] });
@@ -110,7 +98,6 @@ if (!app.requestSingleInstanceLock()) {
     flow = createFlow({
       userDataDir: app.getPath('userData'),
       bundledDir: app.isPackaged ? path.join(process.resourcesPath, 'bundled') : path.join(__dirname, 'bundled'),
-      defaultRepo: readDefaultRepo(),
     });
     registerHandlers();
     createWindow();

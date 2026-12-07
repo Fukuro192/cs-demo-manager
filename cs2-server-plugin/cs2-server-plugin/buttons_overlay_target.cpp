@@ -200,7 +200,78 @@ static void UpdateTarget() {
     ResetSpeed();
 }
 
-// Feeds the accuracy graph with the spectated player's position and buttons.
+// The log is the only way to tell from outside what the demo gives the accuracy graph: these lines prove each value of
+// the combat state is read and moves, once per game session.
+static void LogAccuracyPanelState(int tick, const PlayerCombatState& state) {
+    // Logged once per change of source.
+    static int shotsSource = -1;
+    bool hasShotsFired = state.shotsFired >= 0;
+    if ((int)hasShotsFired != shotsSource) {
+        shotsSource = hasShotsFired;
+        Log("Accuracy graph shots: %s", hasShotsFired ? "one per bullet (m_iShotsFired)" : "one per attack press");
+    }
+
+    // A field that is always 0 would be read fine but never give a shot.
+    static bool hasLoggedShotsFired = false;
+    if (state.shotsFired > 0 && !hasLoggedShotsFired) {
+        hasLoggedShotsFired = true;
+        Log("Accuracy graph: first shot count read, %d at tick %d", state.shotsFired, tick);
+    }
+
+    // The hit count and the health only show they work once they change.
+    static int firstTotalHits = ACCURACY_COUNT_UNKNOWN;
+    static bool hasLoggedHit = false;
+    if (state.totalHits >= 0 && !hasLoggedHit) {
+        if (firstTotalHits < 0) {
+            firstTotalHits = state.totalHits;
+            Log("Accuracy graph: hit count read, %d at tick %d", state.totalHits, tick);
+        } else if (state.totalHits != firstTotalHits) {
+            hasLoggedHit = true;
+            Log("Accuracy graph: hit count changed to %d at tick %d", state.totalHits, tick);
+        }
+    }
+
+    static int lastHealth = ACCURACY_COUNT_UNKNOWN;
+    static bool hasLoggedDamage = false;
+    if (state.health >= 0 && !hasLoggedDamage) {
+        if (lastHealth >= 0 && state.health < lastHealth) {
+            hasLoggedDamage = true;
+            Log("Accuracy graph: first damage read, health %d -> %d at tick %d", lastHealth, state.health, tick);
+        }
+        lastHealth = state.health;
+    }
+
+    // The first slowdown from start to end: the graph assumes the modifier climbs back at a steady rate, so the tick it
+    // is ACCURACY_TAGGED_RECOVERY_FRACTION of the way back should be about that fraction of the slowdown in.
+    static int slowdownStartTick = -1;
+    static int slowdownTaggedEndTick = -1;
+    static float slowdownLowest = 1.f;
+    static bool hasLoggedSlowdown = false;
+    float modifier = state.velocityModifier;
+    if (modifier >= 0.f && !hasLoggedSlowdown) {
+        if (modifier < 0.999f) {
+            if (slowdownStartTick < 0) {
+                slowdownStartTick = tick;
+                Log("Accuracy graph: first slowdown read, velocity modifier %.2f at tick %d", modifier, tick);
+            }
+            if (modifier < slowdownLowest) {
+                slowdownLowest = modifier;
+            }
+            if (slowdownTaggedEndTick < 0 &&
+                modifier >= slowdownLowest + ACCURACY_TAGGED_RECOVERY_FRACTION * (1.f - slowdownLowest)) {
+                slowdownTaggedEndTick = tick;
+            }
+        } else if (slowdownStartTick >= 0) {
+            hasLoggedSlowdown = true;
+            Log("Accuracy graph: first slowdown over at tick %d, lowest modifier %.2f, lasted %d ticks, tagged (1/%d of "
+                "the way back) for %d ticks",
+                tick, slowdownLowest, tick - slowdownStartTick, (int)(1.f / ACCURACY_TAGGED_RECOVERY_FRACTION + 0.5f),
+                slowdownTaggedEndTick >= 0 ? slowdownTaggedEndTick - slowdownStartTick : -1);
+        }
+    }
+}
+
+// Feeds the accuracy graph with the spectated player's position, buttons and combat state.
 static void UpdateAccuracyPanel(int tick) {
     if (!IsAccuracyPanelVisible() || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
         return;
@@ -212,7 +283,16 @@ static void UpdateAccuracyPanel(int tick) {
         return;
     }
 
-    AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot));
+    PlayerCombatState combat;
+    GetPlayerCombatState(overlayControllerEntityIndex, overlaySteamId, &combat);
+    LogAccuracyPanelState(tick, combat);
+
+    AccuracyPlayerState state;
+    state.shotsFired = combat.shotsFired;
+    state.totalHits = combat.totalHits;
+    state.health = combat.health;
+    state.velocityModifier = combat.velocityModifier;
+    AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot), state);
 }
 
 void UpdateButtonsOverlayTarget(int tick) {

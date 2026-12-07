@@ -1,0 +1,3 @@
+# Build output of the test project (Windows and Linux)
+bin/
+obj/

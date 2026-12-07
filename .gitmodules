@@ -21,3 +21,6 @@
 [submodule "cs2-server-plugin/cs2-server-plugin/deps/imgui"]
 	path = cs2-server-plugin/cs2-server-plugin/deps/imgui
 	url = https://github.com/ocornut/imgui
+[submodule "cs2-server-plugin/cs2-server-plugin/deps/googletest"]
+	path = cs2-server-plugin/cs2-server-plugin/deps/googletest
+	url = https://github.com/google/googletest

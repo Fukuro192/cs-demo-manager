@@ -36,5 +36,5 @@ static void OnAccuracySmoothingChanged(CConVar<float>* convar, CSplitScreenSlot 
 static CConVar<float> csdm_accuracy_smoothing(
     "csdm_accuracy_smoothing", FCVAR_RELEASE,
     "Number of ticks the speed of the accuracy graph is averaged over, from 2 (reactive, noisy) to 32 (smooth, "
-    "delayed).",
+    "slow to react).",
     10.f, true, 2.f, true, 32.f, OnAccuracySmoothingChanged);

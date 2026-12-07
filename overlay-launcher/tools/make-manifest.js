@@ -1,4 +1,4 @@
-// Run by the GitHub workflow after the plugin is built: describes the DLL so the launcher can verify it.
+// Describes the plugin DLL so the launcher can verify it. Used by bundle-plugin.js, which writes bundled/manifest.json.
 // node make-manifest.js --dll server.dll --tag plugin-20261206-0600 --upstream v3.21.1 --tree <git tree> --out manifest.json
 const fs = require('node:fs');
 const crypto = require('node:crypto');

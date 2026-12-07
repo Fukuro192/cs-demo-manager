@@ -18,7 +18,12 @@
     X(TEAM_NUM, "CBaseEntity", "m_iTeamNum", true)                                              \
     X(PAWN_IS_ALIVE, "CCSPlayerController", "m_bPawnIsAlive", true)                             \
     X(GAME_SCENE_NODE, "CBaseEntity", "m_pGameSceneNode", true)                                 \
-    X(SCENE_NODE_ABS_ORIGIN, "CGameSceneNode", "m_vecAbsOrigin", true)
+    X(SCENE_NODE_ABS_ORIGIN, "CGameSceneNode", "m_vecAbsOrigin", true)                          \
+    X(PAWN_SHOTS_FIRED, "CCSPlayerPawn", "m_iShotsFired", true)                                 \
+    X(PAWN_BULLET_SERVICES, "CCSPlayerPawn", "m_pBulletServices", true)                         \
+    X(BULLET_SERVICES_TOTAL_HITS, "CCSPlayer_BulletServices", "m_totalHitsOnServer", true)      \
+    X(HEALTH, "CBaseEntity", "m_iHealth", true)                                                 \
+    X(PAWN_VELOCITY_MODIFIER, "CCSPlayerPawn", "m_flVelocityModifier", true)
 
 enum SchemaFieldId {
 #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,

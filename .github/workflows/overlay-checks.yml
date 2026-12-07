@@ -1,0 +1,101 @@
+name: Overlay checks
+
+# Checks only: builds the CS2 overlay plugin and the launcher installer, and runs the plugin's and the launcher's tests.
+# Nothing is published and nothing is committed. The installer is kept as an artifact of the run, with the plugin
+# built in the same run inside it.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: Build the CS2 plugin
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only the plugin's submodules (including GoogleTest), at the commits pinned in this repository. Some files of the
+      # SDK have paths longer than Windows' default limit.
+      - name: Fetch the plugin dependencies
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          git submodule update --init --recursive -- cs2-server-plugin
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+
+      # The solution builds server.dll and the plugin's unit tests (tests/cs2-server-plugin-tests.vcxproj).
+      - name: Build server.dll and the unit tests
+        working-directory: cs2-server-plugin
+        run: msbuild /p:Configuration=Release /p:Platform=x64 cs2-server-plugin.sln
+
+      # Exits with an error when a test fails.
+      - name: Run the plugin unit tests
+        working-directory: cs2-server-plugin
+        run: .\tests\bin\Release\cs2-server-plugin-tests.exe
+
+      - name: Hand server.dll to the launcher job
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: server-dll
+          path: static/cs2/server.dll
+          retention-days: 1
+
+  launcher:
+    name: Test and build the launcher
+    needs: plugin
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: overlay-launcher
+    steps:
+      # Full history and tags, so the manifest can name the CS Demo Manager version the plugin is based on.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Corepack ships with Node 22 and runs the pnpm version named in overlay-launcher/package.json.
+      - name: Enable pnpm
+        run: corepack enable pnpm
+
+      # Exactly the packages of pnpm-lock.yaml, with the rules of overlay-launcher/pnpm-workspace.yaml.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the tests with coverage
+        run: pnpm run coverage
+
+      - name: Get server.dll from the plugin job
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: server-dll
+          path: static/cs2
+
+      - name: Bundle the plugin
+        run: pnpm run bundle
+
+      - name: Build the installer
+        run: pnpm run dist
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Overlay-Launcher-installer
+          path: |
+            overlay-launcher/dist/*.exe
+            overlay-launcher/bundled/manifest.json
