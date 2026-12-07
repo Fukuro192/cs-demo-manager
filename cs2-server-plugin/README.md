@@ -47,8 +47,7 @@ The DLL is written to `static/cs2/server.dll`, and the unit tests to `tests/bin/
 (see [Unit tests](#unit-tests)). A full build takes about 2 minutes. `-p:Configuration=Debug` builds
 the same DLL with the developer commands and debug symbols, see [AGENTS.md](AGENTS.md#debugging).
 
-`static/cs2/server.dll` is a tracked file, so it shows as modified after a build. Copy it elsewhere if you need it,
-leave it out of commits, and put the committed one back with `git restore static/cs2/server.dll`.
+`static/cs2/server.dll` is ignored by git: it is never committed, so the one there is always a DLL you built.
 
 Building on Linux is described in [AGENTS.md](AGENTS.md#linux).
 

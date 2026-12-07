@@ -22,6 +22,10 @@ static/changelog
 !**/build/Release/*.node
 *.local.json
 
+# The Windows CS2 plugin is built from the sources of this repository (cs2-server-plugin/README.md) and never
+# committed, so the DLL there, which the overlay launcher bundles, can only be one built locally.
+static/cs2/server.dll
+
 # Only the English source catalogs are committed. The other locales are managed on
 # Crowdin and downloaded at build time.
 src/ui/translations/*

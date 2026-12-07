@@ -12,14 +12,14 @@ load (`main.js`, `preload.js`, `renderer/app.js`) are not part of the totals.
 The launcher never downloads its plugin: the installer ships the `server.dll` you built, and the launcher checks it
 against its manifest before installing it into CS2.
 
-1. Build the plugin, see `cs2-server-plugin/AGENTS.md` ("Building"). It is written to `static/cs2/server.dll`.
+1. Build the plugin, see `cs2-server-plugin/README.md`. It is written to `static/cs2/server.dll`.
 2. `pnpm run bundle` copies it into `bundled/` with its `manifest.json` (SHA-256, build time, CS Demo Manager version,
    source tree). Use `pnpm run bundle --dll <path>` for a DLL elsewhere.
 3. `pnpm run dist` builds `dist/Overlay Launcher Setup <version>.exe`. It stops if `bundled/` has no plugin, or one that
    doesn't match its manifest.
 
-`bundled/server.dll` and `bundled/manifest.json` are generated, never committed. Building the plugin overwrites the
-committed `static/cs2/server.dll`: leave it out of commits, or put it back with `git restore static/cs2/server.dll`.
+`bundled/server.dll` and `bundled/manifest.json` are generated, never committed. So is `static/cs2/server.dll`, which
+git ignores: `pnpm run bundle` can only pick up a DLL you built.
 
 core/ holds all the logic, plain Node, no dependencies, covered by tests in test/.
 - steam.js: finds Steam and the CS2 folder (registry, libraryfolders.vdf). vdf.js reads Valve's text format.

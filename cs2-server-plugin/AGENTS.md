@@ -27,11 +27,11 @@ update can change. A plugin bug must cost a feature, never the game:
   or the frame hook can't be obtained, since nothing in the plugin can work without them, and for a game started
   without `-insecure`, which must not run with the plugin loaded.
 
-**Never commit locally built binaries.** Every build writes to tracked files in [`static/cs2/`](../static/cs2), so they
-show as modified after building. Stage sources by path and leave `static/` out of commits. The committed binaries come
-only from the "Build CS server binaries" GitHub workflow
-([`.github/workflows/build_cs_plugins.yml`](../.github/workflows/build_cs_plugins.yml)), started by hand from the
-Actions tab, which builds the three platforms and opens a pull request when they changed.
+**Never commit locally built binaries.** `static/cs2/server.dll`, which every Windows build writes, is ignored by git:
+it is never committed, so it is always a local build, and that is what the overlay launcher bundles. The other binaries
+in [`static/cs2/`](../static/cs2) (the Linux ones and those of older CS2 builds) are still tracked, prebuilt upstream by
+a workflow this fork removed. A Linux build overwrites tracked files there: stage sources by path and leave `static/`
+out of commits.
 
 **Don't change the submodules in [`cs2-server-plugin/deps/`](cs2-server-plugin/deps)** (except to
 [update the SDK](#updating-the-sdk)). [`deps/s2sdk/AGENTS.md`](cs2-server-plugin/deps/s2sdk/AGENTS.md) is for
@@ -79,7 +79,7 @@ cs2-server-plugin/              # This folder
     vulkan-layer/               # Vulkan layer drawing the panels on Linux
     protobuf/                   # Generated from the SDK .proto files, see "Network messages and protobuf"
     deps/                       # Deps submodules: s2sdk, imgui...
-static/cs2/                     # Binaries the app installs into the game, built by the CI
+static/cs2/                     # Binaries the app installs into the game: server.dll is a local build, never committed
 ```
 
 ## How it works

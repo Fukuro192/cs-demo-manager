@@ -37,7 +37,7 @@ function sourceTree() {
 }
 
 function bundlePlugin({ dll, bundledDir, tag, upstream = null, tree = null, status = null }) {
-  if (!fs.existsSync(dll)) throw new Error(`Plugin not found: ${dll}. Build it first, see cs2-server-plugin/build.ps1.`);
+  if (!fs.existsSync(dll)) throw new Error(`Plugin not found: ${dll}. Build it first, see cs2-server-plugin/README.md.`);
   fs.mkdirSync(bundledDir, { recursive: true });
   const target = path.join(bundledDir, 'server.dll');
   fs.copyFileSync(dll, target);
