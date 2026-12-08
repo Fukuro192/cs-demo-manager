@@ -74,7 +74,7 @@
     $('smoothingValue').textContent = `${c.accuracySmoothing} ticks`;
     $('mouseOn').checked = c.mouseGraph;
     $('mouseRange').value = c.mouseGraphRange;
-    $('mouseRangeValue').textContent = `${c.mouseGraphRange} degrees per tick`;
+    $('mouseRangeValue').textContent = `${c.mouseGraphRange} degrees from the centre to the edge`;
     $('voicePickerOn').checked = c.voicePicker;
     $('displayMode').value = c.displayMode;
     $('width').value = c.width;
@@ -221,7 +221,7 @@
     });
     $('mouseOn').addEventListener('change', (e) => save({ mouseGraph: e.target.checked }));
     $('mouseRange').addEventListener('input', (e) => {
-      $('mouseRangeValue').textContent = `${e.target.value} degrees per tick`;
+      $('mouseRangeValue').textContent = `${e.target.value} degrees from the centre to the edge`;
       save({ mouseGraphRange: Number(e.target.value) });
     });
     $('voicePickerOn').addEventListener('change', (e) => save({ voicePicker: e.target.checked }));

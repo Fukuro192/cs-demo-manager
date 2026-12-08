@@ -10,17 +10,18 @@ static void OnMouseGraphChanged(CConVar<bool>* convar, CSplitScreenSlot slot, co
 
 static CConVar<bool> csdm_mouse_graph(
     "csdm_mouse_graph", FCVAR_RELEASE,
-    "Draws how much the spectated player's view turns on each tick, orange while firing, left of the keys panel. "
+    "Draws where the spectated player's view moves, orange while firing, left of the keys panel. Past an edge it "
+    "comes back in on the other side. "
     "Needs csdm_buttons_overlay 1. 0 to hide it, 1 to show it.",
     false, OnMouseGraphChanged);
 
 static void OnMouseGraphRangeChanged(CConVar<float>* convar, CSplitScreenSlot slot, const float* newValue,
                                      const float* oldValue) {
     SetMousePanelRange(*newValue);
-    Log("Mouse graph range set to %g degrees per tick", *newValue);
+    Log("Mouse graph range set to %g degrees", *newValue);
 }
 
 static CConVar<float> csdm_mouse_graph_range(
     "csdm_mouse_graph_range", FCVAR_RELEASE,
-    "Turn of the view in degrees per tick shown at the edge of the mouse graph, from 1 to 15.",
+    "Degrees of turn from the centre to the edge of the mouse graph, from 1 to 15.",
     MOUSE_DEFAULT_RANGE_DEGREES, true, 1.f, true, 15.f, OnMouseGraphRangeChanged);

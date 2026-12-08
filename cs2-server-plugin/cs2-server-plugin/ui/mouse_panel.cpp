@@ -5,6 +5,7 @@
 #ifdef _WIN32
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "maths.h"
@@ -80,31 +81,49 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
 
     ImVec2 center = ImVec2((plotLeft + plotRight) * 0.5f, (plotTop + plotBottom) * 0.5f);
     float radius = plotSize * 0.5f;
-    drawList->AddCircle(center, radius, gridColor, 32, 1.f * scale);
-    drawList->AddCircle(center, radius * 0.5f, gridColor, 24, 1.f * scale);
+    ImVec2 plotStart = ImVec2(center.x - radius, center.y - radius);
+    ImVec2 plotEnd = ImVec2(center.x + radius, center.y + radius);
+    drawList->AddRect(plotStart, plotEnd, gridColor, 0.f, 0, 1.f * scale);
     drawList->AddLine(ImVec2(center.x - radius, center.y), ImVec2(center.x + radius, center.y), gridColor, 1.f * scale);
     drawList->AddLine(ImVec2(center.x, center.y - radius), ImVec2(center.x, center.y + radius), gridColor, 1.f * scale);
 
+    // The position wraps: past the right edge it comes back in on the left, past the bottom at the top.
     float range = snapshot.range > 0.f ? snapshot.range : MOUSE_DEFAULT_RANGE_DEGREES;
-    auto toPoint = [&](const MouseSample& sample) {
-        float x = ClampToRange(sample.deltaYaw / range, -1.f, 1.f);
-        float y = ClampToRange(sample.deltaPitch / range, -1.f, 1.f);
-        return ImVec2(center.x + x * radius, center.y + y * radius);
+    auto toPoint = [&](float wrappedYaw, float wrappedPitch) {
+        return ImVec2(center.x + wrappedYaw / range * radius, center.y + wrappedPitch / range * radius);
+    };
+    auto wrappedPoint = [&](const MouseSample& sample) {
+        return toPoint(WrapToRange(sample.positionYaw, range), WrapToRange(sample.positionPitch, range));
     };
 
-    // Older segments fade out.
+    // A segment that crosses an edge is drawn twice, clipped to the plot: once leaving from where it starts, once
+    // arriving where it ends, so no line cuts across the whole graph.
+    drawList->PushClipRect(plotStart, plotEnd, true);
     size_t sampleCount = snapshot.samples.size();
     for (size_t i = 1; i < sampleCount; i++) {
+        const MouseSample& previous = snapshot.samples[i - 1];
         const MouseSample& sample = snapshot.samples[i];
-        float age = (float)i / (float)sampleCount;
+        float age = (float)i / (float)sampleCount;  // Older segments fade out
         ImU32 color = sample.isFiring ? WithAlpha(orange, 0.25f + 0.75f * age) : WithAlpha(white, 0.15f + 0.75f * age);
-        drawList->AddLine(toPoint(snapshot.samples[i - 1]), toPoint(sample), color,
-                          (sample.isFiring ? 2.4f : 1.6f) * scale);
+        float thickness = (sample.isFiring ? 2.4f : 1.6f) * scale;
+
+        ImVec2 from = wrappedPoint(previous);
+        ImVec2 to = wrappedPoint(sample);
+        ImVec2 move = ImVec2((float)(sample.positionYaw - previous.positionYaw) / range * radius,
+                             (float)(sample.positionPitch - previous.positionPitch) / range * radius);
+        bool crossesEdge = std::fabs(from.x + move.x - to.x) > 0.5f || std::fabs(from.y + move.y - to.y) > 0.5f;
+        if (crossesEdge) {
+            drawList->AddLine(from, ImVec2(from.x + move.x, from.y + move.y), color, thickness);
+            drawList->AddLine(ImVec2(to.x - move.x, to.y - move.y), to, color, thickness);
+        } else {
+            drawList->AddLine(from, to, color, thickness);
+        }
     }
+    drawList->PopClipRect();
 
     if (sampleCount > 0) {
         const MouseSample& latest = snapshot.samples.back();
-        drawList->AddCircleFilled(toPoint(latest), 3.5f * scale, latest.isFiring ? orange : white);
+        drawList->AddCircleFilled(wrappedPoint(latest), 3.5f * scale, latest.isFiring ? orange : white);
     }
 
     AddLabel(drawList, ImVec2(left + padding, plotBottom + 2.f * scale), fontSize * 0.75f, muted,

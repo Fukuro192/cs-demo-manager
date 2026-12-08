@@ -19,11 +19,14 @@ bool hasLastAngles = false;
 int lastTick = 0;
 float lastPitch = 0.f;
 float lastYaw = 0.f;
+double positionYaw = 0.0;
+double positionPitch = 0.0;
 
 std::atomic<bool> isVisible{false};
 std::atomic<float> range{MOUSE_DEFAULT_RANGE_DEGREES};
 
-void ClearLocked() {
+// Starts a new trail. The position stays, so the point doesn't jump back to the centre on a seek.
+void ClearTrailLocked() {
     rawDeltas.clear();
     samples.clear();
     hasLastAngles = false;
@@ -31,6 +34,20 @@ void ClearLocked() {
 }
 
 }  // namespace
+
+float WrapToRange(double position, float range) {
+    if (!(range > 0.f) || !std::isfinite(position)) {
+        return 0.f;
+    }
+
+    double width = 2.0 * range;
+    double wrapped = std::fmod(position + range, width);
+    if (wrapped < 0.0) {
+        wrapped += width;
+    }
+
+    return (float)(wrapped - range);
+}
 
 float NormalizeAngleDelta(float delta) {
     if (!std::isfinite(delta)) {
@@ -54,17 +71,19 @@ void SetMousePanelVisible(bool visible) {
 
 bool IsMousePanelVisible() { return isVisible; }
 
-void SetMousePanelRange(float degreesPerTick) {
-    if (!std::isfinite(degreesPerTick)) {
+void SetMousePanelRange(float degrees) {
+    if (!std::isfinite(degrees)) {
         return;
     }
 
-    range = degreesPerTick < 1.f ? 1.f : (degreesPerTick > 15.f ? 15.f : degreesPerTick);
+    range = degrees < 1.f ? 1.f : (degrees > 15.f ? 15.f : degrees);
 }
 
 void MousePanelReset() {
     std::lock_guard<std::mutex> lock(dataMutex);
-    ClearLocked();
+    ClearTrailLocked();
+    positionYaw = 0.0;
+    positionPitch = 0.0;
 }
 
 void MousePanelAddAngles(int tick, float pitch, float yaw, uint64_t buttons) {
@@ -80,14 +99,19 @@ void MousePanelAddAngles(int tick, float pitch, float yaw, uint64_t buttons) {
     if (hasLastAngles) {
         int elapsedTicks = tick - lastTick;
         if (elapsedTicks < 0 || elapsedTicks > MAX_GAP_TICKS) {
-            ClearLocked();
+            ClearTrailLocked();
         } else {
             // Yaw grows to the left, so it is negated for a turn to the right to be positive.
-            float deltaYaw = -NormalizeAngleDelta(yaw - lastYaw) / (float)elapsedTicks;
-            float deltaPitch = NormalizeAngleDelta(pitch - lastPitch) / (float)elapsedTicks;
+            float turnYaw = -NormalizeAngleDelta(yaw - lastYaw);
+            float turnPitch = NormalizeAngleDelta(pitch - lastPitch);
+            positionYaw += turnYaw;
+            positionPitch += turnPitch;
+
+            float deltaYaw = turnYaw / (float)elapsedTicks;
+            float deltaPitch = turnPitch / (float)elapsedTicks;
             bool isFiring = (buttons & BUTTON_ATTACK) != 0;
 
-            rawDeltas.push_back({tick, deltaYaw, deltaPitch, isFiring});
+            rawDeltas.push_back({tick, deltaYaw, deltaPitch, positionYaw, positionPitch, isFiring});
             while ((int)rawDeltas.size() > AVERAGED_TICKS) {
                 rawDeltas.pop_front();
             }
@@ -99,7 +123,7 @@ void MousePanelAddAngles(int tick, float pitch, float yaw, uint64_t buttons) {
                 sumPitch += delta.deltaPitch;
             }
             float count = (float)rawDeltas.size();
-            samples.push_back({tick, sumYaw / count, sumPitch / count, isFiring});
+            samples.push_back({tick, sumYaw / count, sumPitch / count, positionYaw, positionPitch, isFiring});
             while (!samples.empty() && tick - samples.front().tick > MOUSE_HISTORY_TICKS) {
                 samples.pop_front();
             }

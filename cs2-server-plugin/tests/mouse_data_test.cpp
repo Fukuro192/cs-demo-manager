@@ -1,5 +1,6 @@
 // Unit tests of the mouse graph's data side (cs2-server-plugin/ui/mouse_data.cpp): turn per tick and its direction,
-// wrapping across 180/-180, the 3-tick average, firing, skipped ticks, seeks, history length and the range.
+// wrapping across 180/-180, the 3-tick average, the added-up position and its wrapping at the edges of the graph,
+// firing, skipped ticks, seeks, history length and the range.
 
 #include <gtest/gtest.h>
 
@@ -158,6 +159,76 @@ TEST_F(MouseDataTest, ResetForgetsEverything) {
     MousePanelAddAngles(102, 0.f, -2.f, 0);
 
     EXPECT_TRUE(GetMousePanelSnapshot().samples.empty());
+}
+
+TEST_F(MouseDataTest, PositionAddsUpTheTurnsAndStaysWhenTheMouseStops) {
+    MousePanelAddAngles(100, 0.f, 0.f, 0);
+    MousePanelAddAngles(101, 1.f, -2.f, 0);
+    MousePanelAddAngles(102, 2.f, -3.f, 0);
+    MousePanelAddAngles(103, 2.f, -3.f, 0);
+    MousePanelAddAngles(104, 2.f, -3.f, 0);
+    MousePanelAddAngles(105, 2.f, -3.f, 0);
+
+    MouseSnapshot snapshot = GetMousePanelSnapshot();
+    ASSERT_EQ(snapshot.samples.size(), 5u);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionYaw, 2.0);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionPitch, 1.0);
+    EXPECT_DOUBLE_EQ(snapshot.samples.back().positionYaw, 3.0);
+    EXPECT_DOUBLE_EQ(snapshot.samples.back().positionPitch, 2.0);
+    EXPECT_FLOAT_EQ(snapshot.samples.back().deltaYaw, 0.f);
+}
+
+TEST_F(MouseDataTest, PositionCountsTheWholeTurnOfSkippedTicks) {
+    MousePanelAddAngles(100, 0.f, 0.f, 0);
+    MousePanelAddAngles(104, 8.f, -4.f, 0);
+
+    MouseSnapshot snapshot = GetMousePanelSnapshot();
+    ASSERT_EQ(snapshot.samples.size(), 1u);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionYaw, 4.0);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionPitch, 8.0);
+}
+
+TEST_F(MouseDataTest, ASeekKeepsThePosition) {
+    MousePanelAddAngles(100, 0.f, 0.f, 0);
+    MousePanelAddAngles(101, 0.f, -3.f, 0);
+    MousePanelAddAngles(50, 0.f, 90.f, 0);
+    MousePanelAddAngles(51, 0.f, 89.f, 0);
+
+    MouseSnapshot snapshot = GetMousePanelSnapshot();
+    ASSERT_EQ(snapshot.samples.size(), 1u);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionYaw, 4.0);
+}
+
+TEST_F(MouseDataTest, ResetPutsThePositionBackToTheCentre) {
+    MousePanelAddAngles(100, 0.f, 0.f, 0);
+    MousePanelAddAngles(101, 0.f, -3.f, 0);
+    MousePanelReset();
+    MousePanelAddAngles(102, 0.f, 0.f, 0);
+    MousePanelAddAngles(103, 0.f, -1.f, 0);
+
+    MouseSnapshot snapshot = GetMousePanelSnapshot();
+    ASSERT_EQ(snapshot.samples.size(), 1u);
+    EXPECT_DOUBLE_EQ(snapshot.samples[0].positionYaw, 1.0);
+}
+
+TEST(WrapToRangeTest, KeepsPositionsInsideTheGraph) {
+    EXPECT_FLOAT_EQ(WrapToRange(0.0, 4.f), 0.f);
+    EXPECT_FLOAT_EQ(WrapToRange(3.5, 4.f), 3.5f);
+    EXPECT_FLOAT_EQ(WrapToRange(-3.5, 4.f), -3.5f);
+}
+
+TEST(WrapToRangeTest, ComesBackInOnTheOtherSide) {
+    EXPECT_FLOAT_EQ(WrapToRange(5.0, 4.f), -3.f);  // Past the right edge, in from the left
+    EXPECT_FLOAT_EQ(WrapToRange(-5.0, 4.f), 3.f);  // Past the left edge, in from the right
+    EXPECT_FLOAT_EQ(WrapToRange(4.0, 4.f), -4.f);
+    EXPECT_FLOAT_EQ(WrapToRange(8.0 * 10 + 1.0, 4.f), 1.f);  // Ten whole widths further
+    EXPECT_FLOAT_EQ(WrapToRange(-8.0 * 10 - 1.0, 4.f), -1.f);
+}
+
+TEST(WrapToRangeTest, IgnoresBadValues) {
+    EXPECT_FLOAT_EQ(WrapToRange(5.0, 0.f), 0.f);
+    EXPECT_FLOAT_EQ(WrapToRange(5.0, -4.f), 0.f);
+    EXPECT_FLOAT_EQ(WrapToRange(NAN, 4.f), 0.f);
 }
 
 TEST_F(MouseDataTest, ClampsTheRange) {
