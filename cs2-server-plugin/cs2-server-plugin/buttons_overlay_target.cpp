@@ -12,6 +12,7 @@
 #include "player_slots.h"
 #include "plugin.h"
 #include "ui/accuracy_panel.h"
+#include "ui/mouse_panel.h"
 #include "user_commands.h"
 
 static INetworkStringTableContainer* stringTables = NULL;
@@ -112,10 +113,16 @@ static void SetOverlaySpeed(float speed) {
     SetButtonsOverlaySpeed(speed);
 }
 
+// Last demo tick the pawn was read at: the frames that follow in the same tick (several frames per tick, or the
+// playback paused) have nothing new to read.
+static int lastReadTick = -1;
+
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
     AccuracyPanelReset();
+    MousePanelReset();
+    lastReadTick = -1;
 }
 
 static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
@@ -133,23 +140,9 @@ static void AddSpeedSample(const PositionSample& sample) {
     }
 }
 
-static void UpdateSpeed(int tick) {
-    if (overlayControllerEntityIndex == 0) {
-        return;
-    }
-
+// `position` is the pawn's position at this tick.
+static void UpdateSpeed(int tick, const PawnPosition& position) {
     const PositionSample& newest = speedSamples[newestSpeedSampleIndex];
-    // Paused, or more than one frame in the same tick: the pawn hasn't moved since the last position.
-    if (speedSampleCount > 0 && tick == newest.tick) {
-        return;
-    }
-
-    PawnPosition position;
-    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
-        ResetSpeed();
-        return;
-    }
-
     PositionSample sample = {tick, position.x, position.y};
     if (speedSampleCount > 0) {
         int elapsedTicks = tick - newest.tick;
@@ -272,14 +265,8 @@ static void LogAccuracyPanelState(int tick, const PlayerCombatState& state) {
 }
 
 // Feeds the accuracy graph with the spectated player's position, buttons and combat state.
-static void UpdateAccuracyPanel(int tick) {
-    if (!IsAccuracyPanelVisible() || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
-        return;
-    }
-
-    PawnPosition position;
-    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
-        AccuracyPanelReset();
+static void UpdateAccuracyPanel(int tick, const PawnPosition& position) {
+    if (!IsAccuracyPanelVisible() || overlayPlayerSlot < 0) {
         return;
     }
 
@@ -295,6 +282,42 @@ static void UpdateAccuracyPanel(int tick) {
     AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot), state);
 }
 
+// Feeds the mouse graph with where the spectated player looks.
+static void UpdateMousePanel(int tick) {
+    if (!IsMousePanelVisible() || overlayPlayerSlot < 0) {
+        return;
+    }
+
+    PlayerViewAngles angles;
+    if (!GetPlayerViewAngles(overlayControllerEntityIndex, overlaySteamId, &angles)) {
+        MousePanelReset();
+        return;
+    }
+
+    MousePanelAddAngles(tick, angles.pitch, angles.yaw, GetPlayerButtons(overlayPlayerSlot));
+}
+
+// Reads the spectated player's pawn once per demo tick and feeds the speed and the graphs with it.
+static void UpdatePawnState(int tick) {
+    if (overlayControllerEntityIndex == 0 || tick == lastReadTick) {
+        return;
+    }
+
+    PawnPosition position;
+    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
+        ResetSpeed();
+        // After the reset, so a pawn that can't be read is tried again at the next tick, not on every frame.
+        lastReadTick = tick;
+        return;
+    }
+
+    lastReadTick = tick;
+
+    UpdateSpeed(tick, position);
+    UpdateAccuracyPanel(tick, position);
+    UpdateMousePanel(tick);
+}
+
 void UpdateButtonsOverlayTarget(int tick) {
     if (!IsButtonsOverlayVisible()) {
         ResetSpeed();
@@ -302,8 +325,7 @@ void UpdateButtonsOverlayTarget(int tick) {
     }
 
     UpdateTarget();
-    UpdateSpeed(tick);
-    UpdateAccuracyPanel(tick);
+    UpdatePawnState(tick);
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {

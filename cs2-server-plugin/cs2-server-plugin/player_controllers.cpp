@@ -1,5 +1,6 @@
 #include "player_controllers.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -337,6 +338,7 @@ static UnavailableLog shotsFiredLog = {"Shot count", NULL};
 static UnavailableLog totalHitsLog = {"Hit count", NULL};
 static UnavailableLog healthLog = {"Health", NULL};
 static UnavailableLog velocityModifierLog = {"Slowdown", NULL};
+static UnavailableLog viewAnglesLog = {"View angles", NULL};
 
 static void LogUnavailable(UnavailableLog& log, const char* reason, const char* detail = "") {
     if (reason == log.lastReason) {
@@ -461,6 +463,35 @@ bool GetPlayerCombatState(int controllerEntityIndex, uint64_t steamId, PlayerCom
         velocityModifier >= 0.f && velocityModifier <= 1.f) {
         state->velocityModifier = velocityModifier;
     }
+
+    return true;
+}
+
+bool GetPlayerViewAngles(int controllerEntityIndex, uint64_t steamId, PlayerViewAngles* angles) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPlayerPawn(entitySystem, controllerEntityIndex, steamId);
+    if (pawn == NULL) {
+        return false;
+    }
+
+    // QAngle: pitch, yaw, roll.
+    float eyeAngles[3];
+    if (!ReadField((const uint8_t*)pawn->m_pInstance, FIELD_PAWN_EYE_ANGLES, sizeof(eyeAngles), eyeAngles,
+                   viewAnglesLog)) {
+        return false;
+    }
+
+    if (!std::isfinite(eyeAngles[0]) || !std::isfinite(eyeAngles[1])) {
+        LogUnavailable(viewAnglesLog, "m_angEyeAngles isn't a number");
+        return false;
+    }
+
+    angles->pitch = eyeAngles[0];
+    angles->yaw = eyeAngles[1];
 
     return true;
 }

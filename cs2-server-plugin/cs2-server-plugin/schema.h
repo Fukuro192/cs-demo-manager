@@ -23,7 +23,7 @@
     X(PAWN_BULLET_SERVICES, "CCSPlayerPawn", "m_pBulletServices", true)                         \
     X(BULLET_SERVICES_TOTAL_HITS, "CCSPlayer_BulletServices", "m_totalHitsOnServer", true)      \
     X(HEALTH, "CBaseEntity", "m_iHealth", true)                                                 \
-    X(PAWN_VELOCITY_MODIFIER, "CCSPlayerPawn", "m_flVelocityModifier", true)
+    X(PAWN_VELOCITY_MODIFIER, "CCSPlayerPawn", "m_flVelocityModifier", true)                       X(PAWN_EYE_ANGLES, "CCSPlayerPawn", "m_angEyeAngles", true)
 
 enum SchemaFieldId {
 #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,

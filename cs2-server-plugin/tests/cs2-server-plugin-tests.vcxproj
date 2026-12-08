@@ -73,8 +73,10 @@
   <ItemGroup>
     <!-- The tests -->
     <ClCompile Include="accuracy_data_test.cpp" />
+    <ClCompile Include="mouse_data_test.cpp" />
     <!-- The plugin code under test -->
     <ClCompile Include="..\cs2-server-plugin\ui\accuracy_data.cpp" />
+    <ClCompile Include="..\cs2-server-plugin\ui\mouse_data.cpp" />
     <!-- GoogleTest, built from its two amalgamated sources -->
     <ClCompile Include="..\cs2-server-plugin\deps\googletest\googletest\src\gtest-all.cc" />
     <ClCompile Include="..\cs2-server-plugin\deps\googletest\googletest\src\gtest_main.cc" />

@@ -52,6 +52,15 @@ struct PlayerCombatState {
 // found, every value is then -1.
 bool GetPlayerCombatState(int controllerEntityIndex, uint64_t steamId, PlayerCombatState* state);
 
+struct PlayerViewAngles {
+    float pitch;  // Degrees, positive looking down
+    float yaw;  // Degrees, growing to the left
+};
+
+// Reads where the player pawn driven by the controller at this entity index looks (m_angEyeAngles). False when the pawn
+// or the field can't be read.
+bool GetPlayerViewAngles(int controllerEntityIndex, uint64_t steamId, PlayerViewAngles* angles);
+
 int ListPlayerControllers(PlayerController* controllers, int maxCount);
 const PlayerController* FindControllerBySteamId(const PlayerController* controllers, int count, uint64_t steamId);
 const PlayerController* FindControllerBySlot(const PlayerController* controllers, int count, int slot);

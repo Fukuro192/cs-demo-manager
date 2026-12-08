@@ -6,7 +6,9 @@ GTEST := $(PLUGIN)/deps/googletest/googletest
 
 CXXFLAGS := -std=c++17 -O1 -Wall -I$(PLUGIN) -I$(GTEST)/include -I$(GTEST)
 SOURCES := accuracy_data_test.cpp \
+	mouse_data_test.cpp \
 	$(PLUGIN)/ui/accuracy_data.cpp \
+	$(PLUGIN)/ui/mouse_data.cpp \
 	$(GTEST)/src/gtest-all.cc \
 	$(GTEST)/src/gtest_main.cc
 BINARY := bin/cs2-server-plugin-tests
@@ -18,7 +20,7 @@ test: build
 
 build: $(BINARY)
 
-$(BINARY): $(SOURCES) $(PLUGIN)/ui/accuracy_data.h
+$(BINARY): $(SOURCES) $(PLUGIN)/ui/accuracy_data.h $(PLUGIN)/ui/mouse_data.h
 	mkdir -p bin
 	$(CXX) $(CXXFLAGS) $(SOURCES) -pthread -o $@
 
