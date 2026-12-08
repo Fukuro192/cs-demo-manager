@@ -86,6 +86,8 @@ function createFlow({ userDataDir, bundledDir, deps = {} }) {
       await d.sleep(2000);
     }
 
+    // Before anything is installed, so a demo that can't be copied leaves the game as it was.
+    const playablePath = await launch.stageDemoIfNeeded(demoPath, cs2.dir);
     const game = d.readGameVersion(cs2.dir);
     const paths = pluginFiles.getPaths(cs2.dir);
     let plugin = null;
@@ -108,7 +110,7 @@ function createFlow({ userDataDir, bundledDir, deps = {} }) {
     // A fresh log, so the health check only sees this launch.
     fs.rmSync(paths.log, { force: true });
 
-    const args = launch.buildLaunchArgs({ demoPath, displayMode: config.displayMode, width: config.width, height: config.height });
+    const args = launch.buildLaunchArgs({ demoPath: playablePath, displayMode: config.displayMode, width: config.width, height: config.height });
     await d.spawnGame(paths.exe, args);
 
     if (withOverlay) {

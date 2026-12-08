@@ -95,6 +95,18 @@ test('launch records whether the overlay worked and warns before repeating a fai
   assert.equal(t.flow.getConfig().history['1.41.9.6'].result, 'ok');
 });
 
+test('launch opens a demo with accents in its path from a copy in the game folder', async () => {
+  const t = setup();
+  const demo = path.join(tempDir(), 'démos', 'match.dem');
+  fs.mkdirSync(path.dirname(demo));
+  fs.writeFileSync(demo, 'demo');
+  await t.flow.launchDemo({ demoPath: demo });
+
+  assert.ok(t.calls.spawn[0].args.includes('replays/_overlay_launch.dem'));
+  assert.equal(fs.readFileSync(path.join(t.cs2, 'game', 'csgo', 'replays', '_overlay_launch.dem'), 'utf8'), 'demo');
+  assert.equal(t.flow.getConfig().lastDemo, demo, 'the launcher remembers the demo itself, not the copy');
+});
+
 test('launch warns about a known broken game version from the manifest', async () => {
   const t = setup({ bundled: null });
   bundle(t.bundledDir, 'plugin-a', 'dll-a', { brokenFromGame: '1.41.9.0', notice: 'Fix coming' });

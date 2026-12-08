@@ -9,7 +9,7 @@ const gv = require('../core/gameversion');
 const gi = require('../core/gameinfo');
 const plugin = require('../core/plugin');
 const { parseManifest, evaluateCompat } = require('../core/manifest');
-const { buildLaunchArgs, buildCfg, validateDemoPath, parseTasklist } = require('../core/launch');
+const { buildLaunchArgs, buildCfg, validateDemoPath, stageDemoIfNeeded, STAGED_DEMO_NAME, parseTasklist } = require('../core/launch');
 const { analyzeLog } = require('../core/health');
 const { accuracyLimit, listWeaponPresets } = require('../core/weapons');
 const { buildManifest } = require('../tools/make-manifest');
@@ -134,17 +134,46 @@ test('launch: arguments, config file and demo path rules', () => {
   assert.doesNotMatch(buildCfg({ accuracyGraph: false }), /csdm_accuracy/);
   assert.match(buildCfg({ accuracyGraph: true, accuracyLimit: 'oops' }), /csdm_accuracy_limit 73/);
 
+  const panels = buildCfg({ mouseGraph: true, mouseGraphRange: 99, voicePicker: true });
+  assert.match(panels, /csdm_mouse_graph 1\ncsdm_mouse_graph_range 15\n/, 'out of range values are clamped');
+  assert.match(panels, /csdm_voice_picker 1/);
+  assert.match(buildCfg({ mouseGraph: true, mouseGraphRange: 'oops' }), /csdm_mouse_graph_range 4/);
+  assert.doesNotMatch(buildCfg({ mouseGraph: false, voicePicker: false }), /csdm_mouse_graph|csdm_voice_picker/);
+
   const dir = tempDir();
   const demo = path.join(dir, 'match.dem');
   fs.writeFileSync(demo, 'x');
   assert.doesNotThrow(() => validateDemoPath(demo));
   assert.throws(() => validateDemoPath(path.join(dir, 'none.dem')), { code: 'DEMO_NOT_FOUND' });
-  assert.throws(() => validateDemoPath('C:\\démos\\a.dem'), { code: 'DEMO_PATH_CHARS' });
+  const accentedDemo = path.join(dir, 'démo.dem');
+  fs.writeFileSync(accentedDemo, 'x');
+  assert.doesNotThrow(() => validateDemoPath(accentedDemo), 'such a demo is copied instead, see stageDemoIfNeeded');
   assert.throws(() => validateDemoPath('C:\\demos\\a.txt'), { code: 'DEMO_INVALID' });
   assert.throws(() => validateDemoPath(''), { code: 'DEMO_MISSING' });
 
   assert.equal(parseTasklist('"cs2.exe","123","Console","1","900,000 K"', 'cs2.exe'), true);
   assert.equal(parseTasklist('INFO: No tasks are running which match the specified criteria.', 'cs2.exe'), false);
+});
+
+test('launch: a demo CS2 cannot open is copied into the game folder', async () => {
+  const cs2Dir = tempDir();
+  const plainDemo = path.join(tempDir(), 'match.dem');
+  fs.writeFileSync(plainDemo, 'plain');
+  assert.equal(await stageDemoIfNeeded(plainDemo, cs2Dir), plainDemo, 'a plain path is used as it is');
+  assert.equal(fs.existsSync(path.join(cs2Dir, 'game', 'csgo', 'replays')), false);
+
+  const accentedDemo = path.join(tempDir(), 'démos', 'match.dem');
+  fs.mkdirSync(path.dirname(accentedDemo));
+  fs.writeFileSync(accentedDemo, 'accented');
+  assert.equal(await stageDemoIfNeeded(accentedDemo, cs2Dir), `replays/${STAGED_DEMO_NAME}`);
+  const staged = path.join(cs2Dir, 'game', 'csgo', 'replays', STAGED_DEMO_NAME);
+  assert.equal(fs.readFileSync(staged, 'utf8'), 'accented');
+
+  fs.writeFileSync(accentedDemo, 'newer');
+  await stageDemoIfNeeded(accentedDemo, cs2Dir);
+  assert.equal(fs.readFileSync(staged, 'utf8'), 'newer', 'the copy is overwritten');
+
+  await assert.rejects(() => stageDemoIfNeeded(path.join(tempDir(), 'é', 'gone.dem'), cs2Dir), { code: 'DEMO_COPY_FAILED' });
 });
 
 test('health: reads the plugin log', () => {

@@ -13,14 +13,35 @@ function clampNumber(value, min, max, fallback) {
   return Math.min(max, Math.max(min, number));
 }
 
-// CS2 can't open a demo whose path has other characters than basic Latin ones.
+// CS2 can't open a demo whose path has other characters than basic Latin ones: such a demo is copied into the game
+// folder and opened from there, see stageDemoIfNeeded.
+const PLAYABLE_PATH = /^[\x20-\x7E]*$/;
+const STAGED_DEMO_NAME = '_overlay_launch.dem';
+
 function validateDemoPath(demoPath) {
   if (!demoPath || typeof demoPath !== 'string') throw new LauncherError('DEMO_MISSING', 'Choose a demo first.');
   if (!demoPath.toLowerCase().endsWith('.dem')) throw new LauncherError('DEMO_INVALID', 'The file must be a .dem demo.');
-  if (!/^[\x20-\x7E]*$/.test(demoPath)) {
-    throw new LauncherError('DEMO_PATH_CHARS', 'CS2 cannot open a demo whose path has accents or special characters. Move it to a simple folder such as C:\\demos.');
-  }
   if (!fs.existsSync(demoPath)) throw new LauncherError('DEMO_NOT_FOUND', `Demo not found: ${demoPath}`);
+}
+
+// The path to give +playdemo: the demo's own path when CS2 can open it, otherwise the path of a copy in
+// game/csgo/replays, relative to game/csgo since the CS2 folder can have such characters too. The copy is overwritten
+// at every launch that needs one.
+async function stageDemoIfNeeded(demoPath, cs2Dir) {
+  if (PLAYABLE_PATH.test(demoPath)) return demoPath;
+
+  const replaysDir = path.join(cs2Dir, 'game', 'csgo', 'replays');
+  try {
+    await fs.promises.mkdir(replaysDir, { recursive: true });
+    await fs.promises.copyFile(demoPath, path.join(replaysDir, STAGED_DEMO_NAME));
+  } catch (error) {
+    throw new LauncherError(
+      'DEMO_COPY_FAILED',
+      `CS2 cannot open a demo whose path has accents or special characters, and copying it into the game folder failed: ${error.message}`,
+    );
+  }
+
+  return `replays/${STAGED_DEMO_NAME}`;
 }
 
 // -insecure keeps the game off VAC protected servers: the plugin only loads in that mode.
@@ -42,6 +63,10 @@ function buildCfg(config) {
       `csdm_accuracy_smoothing ${clampNumber(config.accuracySmoothing, 2, 32, 10)}`,
     );
   }
+  if (config.mouseGraph) {
+    lines.push('csdm_mouse_graph 1', `csdm_mouse_graph_range ${clampNumber(config.mouseGraphRange, 1, 15, 4)}`);
+  }
+  if (config.voicePicker) lines.push('csdm_voice_picker 1');
   for (const line of String(config.extraCommands || '').split(/\r?\n/)) {
     const command = line.replace(/[\u0000-\u001f]/g, '').trim();
     if (command) lines.push(command);
@@ -92,4 +117,4 @@ function spawnGame(exePath, args) {
   });
 }
 
-module.exports = { CFG_NAME, validateDemoPath, buildLaunchArgs, buildCfg, writeCfg, parseTasklist, isProcessRunning, killProcess, spawnGame };
+module.exports = { CFG_NAME, STAGED_DEMO_NAME, validateDemoPath, stageDemoIfNeeded, buildLaunchArgs, buildCfg, writeCfg, parseTasklist, isProcessRunning, killProcess, spawnGame };

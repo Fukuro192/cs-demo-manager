@@ -72,6 +72,10 @@
     $('limit').value = c.accuracyLimit;
     $('smoothing').value = c.accuracySmoothing;
     $('smoothingValue').textContent = `${c.accuracySmoothing} ticks`;
+    $('mouseOn').checked = c.mouseGraph;
+    $('mouseRange').value = c.mouseGraphRange;
+    $('mouseRangeValue').textContent = `${c.mouseGraphRange} degrees per tick`;
+    $('voicePickerOn').checked = c.voicePicker;
     $('displayMode').value = c.displayMode;
     $('width').value = c.width;
     $('height').value = c.height;
@@ -215,6 +219,12 @@
       $('smoothingValue').textContent = `${e.target.value} ticks`;
       save({ accuracySmoothing: Number(e.target.value) });
     });
+    $('mouseOn').addEventListener('change', (e) => save({ mouseGraph: e.target.checked }));
+    $('mouseRange').addEventListener('input', (e) => {
+      $('mouseRangeValue').textContent = `${e.target.value} degrees per tick`;
+      save({ mouseGraphRange: Number(e.target.value) });
+    });
+    $('voicePickerOn').addEventListener('change', (e) => save({ voicePicker: e.target.checked }));
 
     $('displayMode').addEventListener('change', (e) => save({ displayMode: e.target.value }));
     $('width').addEventListener('input', debounce((e) => save({ width: Number(e.target.value) })));
