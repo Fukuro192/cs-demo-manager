@@ -246,11 +246,11 @@ TEST_F(MouseDataTest, ClampsTheVerticalRange) {
 
     SetMousePanelRange(4.5f);
     EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 4.5f);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 45.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 90.f);
 }
 
 TEST_F(MouseDataTest, ClampsTheHorizontalRange) {
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 45.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 90.f);
 
     SetMousePanelHorizontalRange(0.1f);
     EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 1.f);

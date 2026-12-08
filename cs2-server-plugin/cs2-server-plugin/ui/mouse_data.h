@@ -18,9 +18,9 @@ constexpr float MOUSE_DEFAULT_RANGE_DEGREES = 20.f;
 constexpr float MOUSE_MIN_RANGE_DEGREES = 1.f;
 constexpr float MOUSE_MAX_RANGE_DEGREES = 90.f;
 
-// The same from the centre to the left or right edge, see SetMousePanelHorizontalRange: 45 makes the left edge to the
-// right edge a quarter turn.
-constexpr float MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES = 45.f;
+// The same from the centre to the left or right edge, see SetMousePanelHorizontalRange: 90 makes the left edge to the
+// right edge a half turn.
+constexpr float MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES = 90.f;
 constexpr float MOUSE_MAX_HORIZONTAL_RANGE_DEGREES = 180.f;
 
 struct MouseSample {

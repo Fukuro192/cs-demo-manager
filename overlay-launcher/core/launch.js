@@ -67,7 +67,7 @@ function buildCfg(config) {
     lines.push(
       'csdm_mouse_graph 1',
       `csdm_mouse_graph_range ${clampNumber(config.mouseGraphRange, 1, 90, 20)}`,
-      `csdm_mouse_graph_range_x ${clampNumber(config.mouseGraphRangeX, 1, 180, 45)}`,
+      `csdm_mouse_graph_range_x ${clampNumber(config.mouseGraphRangeX, 1, 180, 90)}`,
     );
   }
   if (config.voicePicker) lines.push('csdm_voice_picker 1');

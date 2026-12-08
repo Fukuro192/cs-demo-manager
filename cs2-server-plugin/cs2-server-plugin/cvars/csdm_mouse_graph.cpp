@@ -34,7 +34,7 @@ static void OnMouseGraphHorizontalRangeChanged(CConVar<float>* convar, CSplitScr
 
 static CConVar<float> csdm_mouse_graph_range_x(
     "csdm_mouse_graph_range_x", FCVAR_RELEASE,
-    "Degrees of turn from the centre to the left or right edge of the mouse graph, from 1 to 180. 45 makes the left "
-    "edge to the right edge a quarter turn.",
+    "Degrees of turn from the centre to the left or right edge of the mouse graph, from 1 to 180. 90 makes the left "
+    "edge to the right edge a half turn.",
     MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES, true, MOUSE_MIN_RANGE_DEGREES, true, MOUSE_MAX_HORIZONTAL_RANGE_DEGREES,
     OnMouseGraphHorizontalRangeChanged);
