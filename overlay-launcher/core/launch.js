@@ -64,7 +64,7 @@ function buildCfg(config) {
     );
   }
   if (config.mouseGraph) {
-    lines.push('csdm_mouse_graph 1', `csdm_mouse_graph_range ${clampNumber(config.mouseGraphRange, 1, 15, 4)}`);
+    lines.push('csdm_mouse_graph 1', `csdm_mouse_graph_range ${clampNumber(config.mouseGraphRange, 1, 90, 20)}`);
   }
   if (config.voicePicker) lines.push('csdm_voice_picker 1');
   for (const line of String(config.extraCommands || '').split(/\r?\n/)) {

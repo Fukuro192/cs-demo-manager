@@ -76,7 +76,9 @@ void SetMousePanelRange(float degrees) {
         return;
     }
 
-    range = degrees < 1.f ? 1.f : (degrees > 15.f ? 15.f : degrees);
+    range = degrees < MOUSE_MIN_RANGE_DEGREES
+                ? MOUSE_MIN_RANGE_DEGREES
+                : (degrees > MOUSE_MAX_RANGE_DEGREES ? MOUSE_MAX_RANGE_DEGREES : degrees);
 }
 
 void MousePanelReset() {

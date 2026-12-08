@@ -232,14 +232,16 @@ TEST(WrapToRangeTest, IgnoresBadValues) {
 }
 
 TEST_F(MouseDataTest, ClampsTheRange) {
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 20.f);
+
     SetMousePanelRange(0.1f);
     EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 1.f);
 
-    SetMousePanelRange(100.f);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 15.f);
+    SetMousePanelRange(500.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 90.f);
 
     SetMousePanelRange(NAN);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 15.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 90.f);
 
     SetMousePanelRange(4.5f);
     EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 4.5f);

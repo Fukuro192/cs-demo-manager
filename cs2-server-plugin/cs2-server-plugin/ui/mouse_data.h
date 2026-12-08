@@ -14,7 +14,9 @@
 constexpr int MOUSE_HISTORY_TICKS = 2 * 64;
 
 // Degrees of turn from the centre to the edge of the graph by default, see SetMousePanelRange.
-constexpr float MOUSE_DEFAULT_RANGE_DEGREES = 4.f;
+constexpr float MOUSE_DEFAULT_RANGE_DEGREES = 20.f;
+constexpr float MOUSE_MIN_RANGE_DEGREES = 1.f;
+constexpr float MOUSE_MAX_RANGE_DEGREES = 90.f;
 
 struct MouseSample {
     int tick;
@@ -36,7 +38,7 @@ struct MouseSnapshot {
 void SetMousePanelVisible(bool visible);
 bool IsMousePanelVisible();
 
-// Degrees of turn from the centre to the edge of the graph, clamped to 1..15.
+// Degrees of turn from the centre to the edge of the graph, clamped to MOUSE_MIN_RANGE_DEGREES..MOUSE_MAX_RANGE_DEGREES.
 void SetMousePanelRange(float degrees);
 
 // Called from the game thread with the view angles of the spectated player (m_angEyeAngles). Only the first call of

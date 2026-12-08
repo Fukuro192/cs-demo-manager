@@ -23,5 +23,5 @@ static void OnMouseGraphRangeChanged(CConVar<float>* convar, CSplitScreenSlot sl
 
 static CConVar<float> csdm_mouse_graph_range(
     "csdm_mouse_graph_range", FCVAR_RELEASE,
-    "Degrees of turn from the centre to the edge of the mouse graph, from 1 to 15.",
-    MOUSE_DEFAULT_RANGE_DEGREES, true, 1.f, true, 15.f, OnMouseGraphRangeChanged);
+    "Degrees of turn from the centre to the edge of the mouse graph, from 1 to 90.",
+    MOUSE_DEFAULT_RANGE_DEGREES, true, MOUSE_MIN_RANGE_DEGREES, true, MOUSE_MAX_RANGE_DEGREES, OnMouseGraphRangeChanged);

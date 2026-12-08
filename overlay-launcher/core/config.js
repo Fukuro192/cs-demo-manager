@@ -11,7 +11,7 @@ const DEFAULTS = {
   accuracyLimit: 73,
   accuracySmoothing: 10,
   mouseGraph: false,
-  mouseGraphRange: 4,
+  mouseGraphRange: 20,
   voicePicker: false,
   extraCommands: '', // extra console commands run at startup, one per line
   history: {}, // game version -> { tag, result } of the last launch with that plugin

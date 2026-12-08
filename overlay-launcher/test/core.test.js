@@ -134,10 +134,10 @@ test('launch: arguments, config file and demo path rules', () => {
   assert.doesNotMatch(buildCfg({ accuracyGraph: false }), /csdm_accuracy/);
   assert.match(buildCfg({ accuracyGraph: true, accuracyLimit: 'oops' }), /csdm_accuracy_limit 73/);
 
-  const panels = buildCfg({ mouseGraph: true, mouseGraphRange: 99, voicePicker: true });
-  assert.match(panels, /csdm_mouse_graph 1\ncsdm_mouse_graph_range 15\n/, 'out of range values are clamped');
+  const panels = buildCfg({ mouseGraph: true, mouseGraphRange: 999, voicePicker: true });
+  assert.match(panels, /csdm_mouse_graph 1\ncsdm_mouse_graph_range 90\n/, 'out of range values are clamped');
   assert.match(panels, /csdm_voice_picker 1/);
-  assert.match(buildCfg({ mouseGraph: true, mouseGraphRange: 'oops' }), /csdm_mouse_graph_range 4/);
+  assert.match(buildCfg({ mouseGraph: true, mouseGraphRange: 'oops' }), /csdm_mouse_graph_range 20/);
   assert.doesNotMatch(buildCfg({ mouseGraph: false, voicePicker: false }), /csdm_mouse_graph|csdm_voice_picker/);
 
   const dir = tempDir();
