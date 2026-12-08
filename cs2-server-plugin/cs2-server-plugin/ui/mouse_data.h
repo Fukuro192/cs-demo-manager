@@ -13,10 +13,15 @@
 // How much history is kept and drawn: 2 seconds of 64 ticks.
 constexpr int MOUSE_HISTORY_TICKS = 2 * 64;
 
-// Degrees of turn from the centre to the edge of the graph by default, see SetMousePanelRange.
+// Degrees of turn from the centre to the top or bottom edge of the graph by default, see SetMousePanelRange.
 constexpr float MOUSE_DEFAULT_RANGE_DEGREES = 20.f;
 constexpr float MOUSE_MIN_RANGE_DEGREES = 1.f;
 constexpr float MOUSE_MAX_RANGE_DEGREES = 90.f;
+
+// The same from the centre to the left or right edge, see SetMousePanelHorizontalRange: 45 makes the left edge to the
+// right edge a quarter turn.
+constexpr float MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES = 45.f;
+constexpr float MOUSE_MAX_HORIZONTAL_RANGE_DEGREES = 180.f;
 
 struct MouseSample {
     int tick;
@@ -32,14 +37,20 @@ struct MouseSample {
 // What the panel draws, copied under the lock.
 struct MouseSnapshot {
     std::vector<MouseSample> samples;  // Oldest first
-    float range;  // Degrees of turn from the centre to the edge of the graph
+    float rangeYaw;  // Degrees of turn from the centre to the left or right edge of the graph
+    float rangePitch;  // Degrees of turn from the centre to the top or bottom edge of the graph
 };
 
 void SetMousePanelVisible(bool visible);
 bool IsMousePanelVisible();
 
-// Degrees of turn from the centre to the edge of the graph, clamped to MOUSE_MIN_RANGE_DEGREES..MOUSE_MAX_RANGE_DEGREES.
+// Degrees of turn from the centre to the top or bottom edge of the graph, clamped to
+// MOUSE_MIN_RANGE_DEGREES..MOUSE_MAX_RANGE_DEGREES.
 void SetMousePanelRange(float degrees);
+
+// Degrees of turn from the centre to the left or right edge of the graph, clamped to
+// MOUSE_MIN_RANGE_DEGREES..MOUSE_MAX_HORIZONTAL_RANGE_DEGREES.
+void SetMousePanelHorizontalRange(float degrees);
 
 // Called from the game thread with the view angles of the spectated player (m_angEyeAngles). Only the first call of
 // each demo tick counts. The position of each sample adds up every turn. Its deltas are the average turn over the last 3

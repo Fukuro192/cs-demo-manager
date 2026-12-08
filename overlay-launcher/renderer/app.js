@@ -66,6 +66,14 @@
     $('weapon').value = match ? String(match.limit) : '';
   }
 
+  function verticalRangeText(degrees) {
+    return `${degrees} degrees from the centre to the top or bottom`;
+  }
+
+  function horizontalRangeText(degrees) {
+    return `${degrees} degrees from the centre to a side, ${Number(degrees) * 2} from left to right`;
+  }
+
   function renderSettings() {
     const c = state.config;
     $('graphOn').checked = c.accuracyGraph;
@@ -74,7 +82,9 @@
     $('smoothingValue').textContent = `${c.accuracySmoothing} ticks`;
     $('mouseOn').checked = c.mouseGraph;
     $('mouseRange').value = c.mouseGraphRange;
-    $('mouseRangeValue').textContent = `${c.mouseGraphRange} degrees from the centre to the edge`;
+    $('mouseRangeValue').textContent = verticalRangeText(c.mouseGraphRange);
+    $('mouseRangeX').value = c.mouseGraphRangeX;
+    $('mouseRangeXValue').textContent = horizontalRangeText(c.mouseGraphRangeX);
     $('voicePickerOn').checked = c.voicePicker;
     $('displayMode').value = c.displayMode;
     $('width').value = c.width;
@@ -221,8 +231,12 @@
     });
     $('mouseOn').addEventListener('change', (e) => save({ mouseGraph: e.target.checked }));
     $('mouseRange').addEventListener('input', (e) => {
-      $('mouseRangeValue').textContent = `${e.target.value} degrees from the centre to the edge`;
+      $('mouseRangeValue').textContent = verticalRangeText(e.target.value);
       save({ mouseGraphRange: Number(e.target.value) });
+    });
+    $('mouseRangeX').addEventListener('input', (e) => {
+      $('mouseRangeXValue').textContent = horizontalRangeText(e.target.value);
+      save({ mouseGraphRangeX: Number(e.target.value) });
     });
     $('voicePickerOn').addEventListener('change', (e) => save({ voicePicker: e.target.checked }));
 

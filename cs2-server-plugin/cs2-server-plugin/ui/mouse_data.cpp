@@ -23,7 +23,8 @@ double positionYaw = 0.0;
 double positionPitch = 0.0;
 
 std::atomic<bool> isVisible{false};
-std::atomic<float> range{MOUSE_DEFAULT_RANGE_DEGREES};
+std::atomic<float> rangeYaw{MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES};
+std::atomic<float> rangePitch{MOUSE_DEFAULT_RANGE_DEGREES};
 
 // Starts a new trail. The position stays, so the point doesn't jump back to the centre on a seek.
 void ClearTrailLocked() {
@@ -71,14 +72,20 @@ void SetMousePanelVisible(bool visible) {
 
 bool IsMousePanelVisible() { return isVisible; }
 
-void SetMousePanelRange(float degrees) {
-    if (!std::isfinite(degrees)) {
-        return;
-    }
+static float ClampRange(float degrees, float maximum) {
+    return degrees < MOUSE_MIN_RANGE_DEGREES ? MOUSE_MIN_RANGE_DEGREES : (degrees > maximum ? maximum : degrees);
+}
 
-    range = degrees < MOUSE_MIN_RANGE_DEGREES
-                ? MOUSE_MIN_RANGE_DEGREES
-                : (degrees > MOUSE_MAX_RANGE_DEGREES ? MOUSE_MAX_RANGE_DEGREES : degrees);
+void SetMousePanelRange(float degrees) {
+    if (std::isfinite(degrees)) {
+        rangePitch = ClampRange(degrees, MOUSE_MAX_RANGE_DEGREES);
+    }
+}
+
+void SetMousePanelHorizontalRange(float degrees) {
+    if (std::isfinite(degrees)) {
+        rangeYaw = ClampRange(degrees, MOUSE_MAX_HORIZONTAL_RANGE_DEGREES);
+    }
 }
 
 void MousePanelReset() {
@@ -140,7 +147,8 @@ void MousePanelAddAngles(int tick, float pitch, float yaw, uint64_t buttons) {
 
 MouseSnapshot GetMousePanelSnapshot() {
     MouseSnapshot snapshot;
-    snapshot.range = range;
+    snapshot.rangeYaw = rangeYaw;
+    snapshot.rangePitch = rangePitch;
 
     std::lock_guard<std::mutex> lock(dataMutex);
     snapshot.samples.assign(samples.begin(), samples.end());

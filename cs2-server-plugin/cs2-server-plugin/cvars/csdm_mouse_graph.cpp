@@ -18,10 +18,23 @@ static CConVar<bool> csdm_mouse_graph(
 static void OnMouseGraphRangeChanged(CConVar<float>* convar, CSplitScreenSlot slot, const float* newValue,
                                      const float* oldValue) {
     SetMousePanelRange(*newValue);
-    Log("Mouse graph range set to %g degrees", *newValue);
+    Log("Mouse graph vertical range set to %g degrees", *newValue);
 }
 
 static CConVar<float> csdm_mouse_graph_range(
     "csdm_mouse_graph_range", FCVAR_RELEASE,
-    "Degrees of turn from the centre to the edge of the mouse graph, from 1 to 90.",
+    "Degrees of turn from the centre to the top or bottom edge of the mouse graph, from 1 to 90.",
     MOUSE_DEFAULT_RANGE_DEGREES, true, MOUSE_MIN_RANGE_DEGREES, true, MOUSE_MAX_RANGE_DEGREES, OnMouseGraphRangeChanged);
+
+static void OnMouseGraphHorizontalRangeChanged(CConVar<float>* convar, CSplitScreenSlot slot, const float* newValue,
+                                               const float* oldValue) {
+    SetMousePanelHorizontalRange(*newValue);
+    Log("Mouse graph horizontal range set to %g degrees", *newValue);
+}
+
+static CConVar<float> csdm_mouse_graph_range_x(
+    "csdm_mouse_graph_range_x", FCVAR_RELEASE,
+    "Degrees of turn from the centre to the left or right edge of the mouse graph, from 1 to 180. 45 makes the left "
+    "edge to the right edge a quarter turn.",
+    MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES, true, MOUSE_MIN_RANGE_DEGREES, true, MOUSE_MAX_HORIZONTAL_RANGE_DEGREES,
+    OnMouseGraphHorizontalRangeChanged);

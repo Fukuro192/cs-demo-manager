@@ -88,12 +88,13 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     drawList->AddLine(ImVec2(center.x, center.y - radius), ImVec2(center.x, center.y + radius), gridColor, 1.f * scale);
 
     // The position wraps: past the right edge it comes back in on the left, past the bottom at the top.
-    float range = snapshot.range > 0.f ? snapshot.range : MOUSE_DEFAULT_RANGE_DEGREES;
+    float rangeYaw = snapshot.rangeYaw > 0.f ? snapshot.rangeYaw : MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES;
+    float rangePitch = snapshot.rangePitch > 0.f ? snapshot.rangePitch : MOUSE_DEFAULT_RANGE_DEGREES;
     auto toPoint = [&](float wrappedYaw, float wrappedPitch) {
-        return ImVec2(center.x + wrappedYaw / range * radius, center.y + wrappedPitch / range * radius);
+        return ImVec2(center.x + wrappedYaw / rangeYaw * radius, center.y + wrappedPitch / rangePitch * radius);
     };
     auto wrappedPoint = [&](const MouseSample& sample) {
-        return toPoint(WrapToRange(sample.positionYaw, range), WrapToRange(sample.positionPitch, range));
+        return toPoint(WrapToRange(sample.positionYaw, rangeYaw), WrapToRange(sample.positionPitch, rangePitch));
     };
 
     // A segment that crosses an edge is drawn twice, clipped to the plot: once leaving from where it starts, once
@@ -109,8 +110,8 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
 
         ImVec2 from = wrappedPoint(previous);
         ImVec2 to = wrappedPoint(sample);
-        ImVec2 move = ImVec2((float)(sample.positionYaw - previous.positionYaw) / range * radius,
-                             (float)(sample.positionPitch - previous.positionPitch) / range * radius);
+        ImVec2 move = ImVec2((float)(sample.positionYaw - previous.positionYaw) / rangeYaw * radius,
+                             (float)(sample.positionPitch - previous.positionPitch) / rangePitch * radius);
         bool crossesEdge = std::fabs(from.x + move.x - to.x) > 0.5f || std::fabs(from.y + move.y - to.y) > 0.5f;
         if (crossesEdge) {
             drawList->AddLine(from, ImVec2(from.x + move.x, from.y + move.y), color, thickness);

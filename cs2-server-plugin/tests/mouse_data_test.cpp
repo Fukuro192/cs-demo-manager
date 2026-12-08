@@ -1,6 +1,6 @@
 // Unit tests of the mouse graph's data side (cs2-server-plugin/ui/mouse_data.cpp): turn per tick and its direction,
 // wrapping across 180/-180, the 3-tick average, the added-up position and its wrapping at the edges of the graph,
-// firing, skipped ticks, seeks, history length and the range.
+// firing, skipped ticks, seeks, history length and the ranges.
 
 #include <gtest/gtest.h>
 
@@ -16,6 +16,7 @@ class MouseDataTest : public ::testing::Test {
 protected:
     void SetUp() override {
         SetMousePanelRange(MOUSE_DEFAULT_RANGE_DEGREES);
+        SetMousePanelHorizontalRange(MOUSE_DEFAULT_HORIZONTAL_RANGE_DEGREES);
         MousePanelReset();
     }
 };
@@ -231,20 +232,38 @@ TEST(WrapToRangeTest, IgnoresBadValues) {
     EXPECT_FLOAT_EQ(WrapToRange(NAN, 4.f), 0.f);
 }
 
-TEST_F(MouseDataTest, ClampsTheRange) {
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 20.f);
+TEST_F(MouseDataTest, ClampsTheVerticalRange) {
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 20.f);
 
     SetMousePanelRange(0.1f);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 1.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 1.f);
 
     SetMousePanelRange(500.f);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 90.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 90.f);
 
     SetMousePanelRange(NAN);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 90.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 90.f);
 
     SetMousePanelRange(4.5f);
-    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().range, 4.5f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 4.5f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 45.f);
+}
+
+TEST_F(MouseDataTest, ClampsTheHorizontalRange) {
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 45.f);
+
+    SetMousePanelHorizontalRange(0.1f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 1.f);
+
+    SetMousePanelHorizontalRange(500.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 180.f);
+
+    SetMousePanelHorizontalRange(NAN);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 180.f);
+
+    SetMousePanelHorizontalRange(60.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangeYaw, 60.f);
+    EXPECT_FLOAT_EQ(GetMousePanelSnapshot().rangePitch, 20.f);
 }
 
 }  // namespace
