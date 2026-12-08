@@ -56,6 +56,8 @@ SRC_FILES = main.cpp \
 			./ui/mouse_data.cpp \
 			./ui/mouse_panel.cpp \
 			./cvars/csdm_mouse_graph.cpp \
+			./ui/voice_picker_panel.cpp \
+			./cvars/csdm_voice_picker.cpp \
 			playback_overlay.cpp \
 			playback_overlay_linux.cpp \
 			playback_seek.cpp \

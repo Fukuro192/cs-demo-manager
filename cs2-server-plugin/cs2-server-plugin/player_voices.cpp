@@ -11,6 +11,7 @@
 #include "plugin.h"
 #include "string_utils.h"
 #include "ui/playback_controls.h"
+#include "ui/voice_picker_panel.h"
 #include "voice_activity.h"
 #include "voice_indicator.h"
 
@@ -125,7 +126,8 @@ static void UpdateTalkingPlayers(uint32_t maskLow, uint32_t maskHigh) {
 }
 
 void UpdatePlayerVoicesState() {
-    bool isPanelVisible = IsPlaybackPanelVisible();
+    // The voice picker lists the same players as the playback panel.
+    bool isPanelVisible = IsPlaybackPanelVisible() || IsVoicePickerVisible();
     bool isIndicatorVisible = IsVoiceIndicatorVisible();
     if (!isPanelVisible && !isIndicatorVisible) {
         // Refresh the players as soon as the panel is shown again.

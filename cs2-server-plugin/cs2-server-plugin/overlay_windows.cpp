@@ -22,6 +22,7 @@
 #include "ui/overlay_font.h"
 #include "ui/overlay_toasts.h"
 #include "ui/playback_panel.h"
+#include "ui/voice_picker_panel.h"
 #include "voice_indicator.h"
 #include "vtable.h"
 
@@ -215,7 +216,9 @@ bool OverlayGetCursorPositionInWindow(float* x, float* y) {
     return true;
 }
 
-static bool IsMouseOnAnyPanel() { return ButtonsOverlayIsMouseBusy() || (OverlayIsCursorVisible() && imguiWantsMouse); }
+static bool IsMouseOnAnyPanel() {
+    return VoicePickerIsMouseBusy() || ButtonsOverlayIsMouseBusy() || (OverlayIsCursorVisible() && imguiWantsMouse);
+}
 
 static void QueueInputEvent(const InputEvent& event) {
     std::lock_guard<std::mutex> lock(inputEventQueueMutex);
@@ -281,7 +284,7 @@ static LRESULT CALLBACK NewWindowProcedure(HWND window, UINT message, WPARAM par
 
                 float x = (float)GET_X_LPARAM(longParameter);
                 float y = (float)GET_Y_LPARAM(longParameter);
-                if (ButtonsOverlayHandleMouseDown(x, y)) {
+                if (VoicePickerHandleMouseDown(x, y) || ButtonsOverlayHandleMouseDown(x, y)) {
                     return 0;
                 }
 
@@ -297,7 +300,8 @@ static LRESULT CALLBACK NewWindowProcedure(HWND window, UINT message, WPARAM par
                 float x = (float)GET_X_LPARAM(longParameter);
                 float y = (float)GET_Y_LPARAM(longParameter);
                 bool isLeftButtonHeld = (parameter & MK_LBUTTON) != 0;
-                if (ButtonsOverlayHandleMouseMove(x, y, isLeftButtonHeld)) {
+                if (VoicePickerHandleMouseMove(x, y, isLeftButtonHeld) ||
+                    ButtonsOverlayHandleMouseMove(x, y, isLeftButtonHeld)) {
                     return 0;
                 }
 
@@ -311,7 +315,7 @@ static LRESULT CALLBACK NewWindowProcedure(HWND window, UINT message, WPARAM par
             case WM_LBUTTONUP: {
                 float x = (float)GET_X_LPARAM(longParameter);
                 float y = (float)GET_Y_LPARAM(longParameter);
-                if (ButtonsOverlayHandleMouseUp(x, y)) {
+                if (VoicePickerHandleMouseUp(x, y) || ButtonsOverlayHandleMouseUp(x, y)) {
                     return 0;
                 }
 
@@ -325,6 +329,7 @@ static LRESULT CALLBACK NewWindowProcedure(HWND window, UINT message, WPARAM par
 
             case WM_KILLFOCUS: {
                 ButtonsOverlayCancelDrag();
+                VoicePickerCancelDrag();
                 FeedMouseButton(ImGuiMouseButton_Left, false);
                 FeedMouseButton(ImGuiMouseButton_Right, false);
                 isPressCaptured = false;
@@ -478,6 +483,7 @@ static void BuildOverlayFrame() {
     ImVec2 displaySize = ImGui::GetIO().DisplaySize;
     ButtonsOverlayDrawFrame(displaySize.x, displaySize.y);
     PlaybackOverlayDrawFrame();
+    DrawVoicePickerPanel(displaySize, displaySize.y / 1080.f * GetOverlayScale(), GetOverlayBackgroundOpacity());
     VoiceIndicatorDrawFrame();
     ImVec2 playbackPanelPosition;
     ImVec2 playbackPanelSize;
@@ -925,7 +931,8 @@ void RemoveOverlay() {
 }
 
 bool IsAnyPanelVisible() {
-    return IsButtonsOverlayVisible() || IsPlaybackPanelVisible() || IsVoiceIndicatorDrawn() || HasOverlayToasts();
+    return IsButtonsOverlayVisible() || IsPlaybackPanelVisible() || IsVoiceIndicatorDrawn() || HasOverlayToasts() ||
+           IsVoicePickerVisible();
 }
 
 void ShowOverlayToast(const char* text) { QueueOverlayToast(text); }
